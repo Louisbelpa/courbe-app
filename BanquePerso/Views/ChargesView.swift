@@ -1112,8 +1112,6 @@ extension ChargesView {
         let days = curveDays
         let upcoming = chargeItems.filter { !effectivePaidChargeIdsThisPeriod.contains($0.id) }
             .sorted { (days.days[$0.id] ?? 0, $1.monthlyEquivalent) < (days.days[$1.id] ?? 0, $0.monthlyEquivalent) }
-        let paid = chargeItems.filter { effectivePaidChargeIdsThisPeriod.contains($0.id) }
-            .sorted { (days.days[$0.id] ?? 0) > (days.days[$1.id] ?? 0) }
         return CurveScreen(
             tab: CurveTab.charges,
             tone: .charges,
@@ -1131,8 +1129,20 @@ extension ChargesView {
             onSelect: { chosenDay = $0 == days.today ? nil : $0 },
             onReset: chosenDay == nil ? nil : { chosenDay = nil }
         ) {
-            if arePricesLoaded { curveList(days: days, upcoming: upcoming, paid: paid) }
+            if arePricesLoaded {
+                VStack(spacing: CurvePalette.cardSpacing) { curveList(days: days) }
+                    .animation(AppMotion.easeShort, value: chosenDay)
+            }
         }
+        #if DEBUG
+        // Captures d'écran automatiques : choisir un jour sur la courbe.
+        .task {
+            let wanted = UserDefaults.standard.integer(forKey: "courbeJour")
+            guard wanted > 0 else { return }
+            try? await Task.sleep(for: .seconds(4))
+            chosenDay = wanted
+        }
+        #endif
         .openForScreenshots { chargeDetailItem = chargeItems.first }
         // L'écran reste en mémoire : relire les opérations après une synchro et au retour dans l'app.
         .onChange(of: DashboardViewModel.retainedViewModel(forProfileId: profileManager.activeProfile.id).lastSyncDate) {
@@ -1177,7 +1187,15 @@ extension ChargesView {
 
     // Pas de pile paresseuse : une charge qui change de prix y laissait son ancienne ligne à l'écran.
     @ViewBuilder
-    private func curveList(days: CurveDays, upcoming: [ChargeItem], paid: [ChargeItem]) -> some View {
+    private func curveList(days: CurveDays) -> some View {
+        // Les charges suivent le jour choisi sur la courbe, comme le montant du haut.
+        // Sans jour choisi, ce sont exactement celles passées et pas encore passées.
+        let shownDay = chosenDay ?? days.today
+        let upcoming = chargeItems.filter { (days.days[$0.id] ?? 0) > shownDay }
+            .sorted { (days.days[$0.id] ?? 0, $1.monthlyEquivalent) < (days.days[$1.id] ?? 0, $0.monthlyEquivalent) }
+        let paid = chargeItems.filter { (days.days[$0.id] ?? 0) <= shownDay }
+            .sorted { (days.days[$0.id] ?? 0) > (days.days[$1.id] ?? 0) }
+        let paidAmount: Double = paid.reduce(0) { $0 + $1.monthlyEquivalent }
         let ended = endedChargeItemsCache + endedRefundItemsCache
         let awaited: Double = pendingRefundsAmount + expectedRefundsAmount
         curveShortcuts
@@ -1189,9 +1207,15 @@ extension ChargesView {
                     .padding(.vertical, 6)
             }
         }
-        if !upcoming.isEmpty {
+        if !upcoming.isEmpty || chosenDay != nil {
             CurveCard {
                 CurveCardTitle(text: "À passer", trailing: "\(upcoming.count)")
+                if upcoming.isEmpty {
+                    Text("Plus aucune charge après ce jour")
+                        .font(.subheadline)
+                        .foregroundStyle(CurvePalette.dim)
+                        .padding(.vertical, 8)
+                }
                 ForEach(upcoming) { item in
                     curveRow(
                         item, detail: increaseText(item) ?? upcomingDetail(item, days: days),
@@ -1230,7 +1254,7 @@ extension ChargesView {
             .padding(.bottom, -8)
         }
         if !paid.isEmpty {
-            CurveFold(title: "Déjà passées", trailing: alreadyPaidChargesPerMonth.wholeEuros, isMasked: maskAmounts) {
+            CurveFold(title: "Déjà passées", trailing: paidAmount.wholeEuros, isMasked: maskAmounts) {
                 ForEach(paid) { item in
                     curveRow(item, detail: increaseText(item) ?? dueDate(item).map { CurveDates.short($0) } ?? "Ce mois-ci",
                              needsAttention: increaseText(item) != nil)
@@ -1253,13 +1277,15 @@ extension ChargesView {
     }
 
     private func isLate(_ item: ChargeItem, days: CurveDays) -> Bool {
-        guard !pendingChargeIdsThisPeriod.contains(item.id), let date = dueDate(item) else { return false }
+        guard !pendingChargeIdsThisPeriod.contains(item.id), !effectivePaidChargeIdsThisPeriod.contains(item.id), let date = dueDate(item) else { return false }
         return RecurrenceCalendar.days(from: days.start, to: date) < days.today
     }
 
     private func upcomingDetail(_ item: ChargeItem, days: CurveDays) -> String {
         if pendingChargeIdsThisPeriod.contains(item.id) { return "En attente à la banque" }
         guard let date = dueDate(item) else { return item.frequency.label }
+        // Déjà passée, mais pas encore au jour choisi sur la courbe.
+        if effectivePaidChargeIdsThisPeriod.contains(item.id) { return "Passée le \(CurveDates.short(date))" }
         let day = RecurrenceCalendar.days(from: days.start, to: date)
         if day < days.today { return "En retard, prévue le \(CurveDates.short(date))" }
         let text = day == days.today ? "Aujourd’hui" : CurveDates.short(date).capitalizedFirst

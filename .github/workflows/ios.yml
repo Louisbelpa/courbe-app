@@ -90,6 +90,7 @@ jobs:
           shot 1-mois-reduit -courbeDefilement 700
           shot 1-mois-precedent -courbeMois 1
           shot 2-charges -courbeEcran 5
+          shot 2-charges-jour -courbeEcran 5 -courbeJour 12
           shot 2-charges-reduit -courbeEcran 5 -courbeDefilement 500
           shot 3-analyse -courbeEcran 1
           shot 3-analyse-reduit -courbeEcran 1 -courbeDefilement 500
