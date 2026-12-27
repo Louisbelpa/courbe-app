@@ -28,14 +28,13 @@ enum DemoDataSeeder {
 
         let cal = Calendar.current
         let now = Date()
+        // Mois fictif dont aujourd'hui est toujours le 14 : des charges passées et d'autres à venir, quelle que soit la date.
+        let today = 14
         func day(_ monthsAgo: Int, _ dayOfMonth: Int) -> Date {
-            let base = cal.date(byAdding: .month, value: -monthsAgo, to: now) ?? now
-            var comps = cal.dateComponents([.year, .month], from: base)
-            comps.day = dayOfMonth
-            comps.hour = 12
-            return cal.date(from: comps) ?? base
+            let sameDay = cal.date(byAdding: .month, value: -monthsAgo, to: cal.startOfDay(for: now)) ?? now
+            let hours = monthsAgo == 0 && dayOfMonth == today ? 0 : 12
+            return cal.date(byAdding: .hour, value: (dayOfMonth - today) * 24 + hours, to: sameDay) ?? sameDay
         }
-        let today = cal.component(.day, from: now)
 
         func add(_ amount: Double, _ date: Date, _ merchant: String, _ type: TransactionType,
                  category: String? = nil, source: IncomeSource? = nil, recurrent: Bool = false) {

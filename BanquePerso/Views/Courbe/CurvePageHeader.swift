@@ -9,6 +9,7 @@ private struct CurvePageHeader: ViewModifier {
     let reading: CurveReading?
     let values: [Double]
     let isMasked: Bool
+    let search: Binding<String>?
 
     @State private var owner = UUID()
     @Environment(CurveChrome.self) private var chrome: CurveChrome?
@@ -27,7 +28,7 @@ private struct CurvePageHeader: ViewModifier {
                 .navigationBarTitleDisplayMode(.inline)
                 .toolbarBackgroundVisibility(.hidden, for: .navigationBar)
                 .toolbarColorScheme(.dark, for: .navigationBar)
-                .background { CurveBarAppearance().frame(width: 0, height: 0).accessibilityHidden(true) }
+                .modifier(CurveBackButton())
                 .onAppear { if let tab { chrome?.show(tab, owner: owner, tone: tone) } }
                 .onDisappear { if let tab { chrome?.hide(tab, owner: owner) } }
         } else {
@@ -54,6 +55,8 @@ private struct CurvePageHeader: ViewModifier {
                     .padding(.horizontal, CurvePalette.margin)
                     .padding(.top, 6)
                     .padding(.bottom, 10)
+                } else if let search {
+                    searchField(search)
                 } else {
                     Color.clear.frame(height: 4)
                 }
@@ -70,6 +73,27 @@ private struct CurvePageHeader: ViewModifier {
         }
     }
 
+    private func searchField(_ text: Binding<String>) -> some View {
+        HStack(spacing: 8) {
+            Image(systemName: "magnifyingglass").accessibilityHidden(true)
+            TextField("Rechercher", text: text, prompt: Text("Rechercher…").foregroundStyle(tone.text.opacity(0.8)))
+                .submitLabel(.search)
+                .autocorrectionDisabled()
+            if !text.wrappedValue.isEmpty {
+                Button { text.wrappedValue = "" } label: { Image(systemName: "xmark.circle.fill") }
+                    .accessibilityLabel("Effacer")
+            }
+        }
+        .foregroundStyle(tone.text)
+        .tint(tone.text)
+        .padding(.horizontal, 14)
+        .frame(minHeight: 44)
+        .background(.white.opacity(0.16), in: Capsule())
+        .padding(.horizontal, CurvePalette.cardMargin)
+        .padding(.top, 6)
+        .padding(.bottom, 8)
+    }
+
     private var heights: [Double] {
         let samples = CurveSampler.samples(values.count > 1 ? values : Self.wave, softened: values.count > 1)
         let low = samples.min() ?? 0
@@ -83,8 +107,11 @@ extension View {
     /// - Parameters:
     ///   - reading: montant principal de l'écran, s'il en a un.
     ///   - values: valeurs dessinées au bas de l'en-tête (sinon une simple vague).
-    func appPageHeader(_ reading: CurveReading? = nil, values: [Double] = [], isMasked: Bool = false) -> some View {
-        modifier(CurvePageHeader(reading: reading, values: values, isMasked: isMasked))
+    ///   - search: champ de recherche dans l'en-tête ; celui d'iOS est illisible sur nos couleurs.
+    func appPageHeader(
+        _ reading: CurveReading? = nil, values: [Double] = [], isMasked: Bool = false, search: Binding<String>? = nil
+    ) -> some View {
+        modifier(CurvePageHeader(reading: reading, values: values, isMasked: isMasked, search: search))
     }
 
     /// Liste de réglages ou d'éléments, en cartes blanches.
@@ -162,37 +189,66 @@ private struct CurveBarButtonStyle: ButtonStyle {
     }
 }
 
-/// Passe la barre de titre en apparence sombre : champ de recherche foncé, texte blanc, et retire la bulle de verre
-/// du bouton retour, qui devenait presque fluo sur nos couleurs.
-/// `toolbarColorScheme` ne change que le titre.
-struct CurveBarAppearance: UIViewControllerRepresentable {
-    final class Controller: UIViewController {
-        override func viewWillAppear(_ animated: Bool) {
-            super.viewWillAppear(animated)
-            apply()
-        }
+/// Bouton retour des écrans colorés. Celui d'iOS 26 est une bulle de verre presque fluo sur nos couleurs, quels que
+/// soient les réglages de la barre : on le remplace par le même bouton que les autres, en gardant le glissement
+/// depuis le bord pour revenir.
+struct CurveBackButton: ViewModifier {
+    @State private var isPushed = false
+    @Environment(\.dismiss) private var dismiss
 
-        override func didMove(toParent parent: UIViewController?) {
-            super.didMove(toParent: parent)
-            apply()
-        }
-
-        private func apply() {
-            guard let navigationController else { return }
-            navigationController.navigationBar.overrideUserInterfaceStyle = .dark
-            navigationController.navigationBar.tintColor = .white
-            // Le bouton retour appartient à l'écran précédent. Garder celui d'iOS conserve le glissement pour revenir.
-            if #available(iOS 26.0, *), let previous = navigationController.viewControllers.dropLast().last {
-                let back = previous.navigationItem.backBarButtonItem ?? UIBarButtonItem(title: previous.navigationItem.title)
-                back.hidesSharedBackground = true
-                back.tintColor = .white
-                previous.navigationItem.backBarButtonItem = back
+    func body(content: Content) -> some View {
+        content
+            .background { PushReader(isPushed: $isPushed).frame(width: 0, height: 0).accessibilityHidden(true) }
+            .navigationBarBackButtonHidden(isPushed)
+            .toolbar {
+                if isPushed {
+                    AppToolbarItem(placement: .topBarLeading) {
+                        Button { dismiss() } label: { Image(systemName: "chevron.left") }
+                            .accessibilityLabel("Retour")
+                    }
+                }
             }
-        }
     }
 
-    func makeUIViewController(context: Context) -> Controller { Controller() }
-    func updateUIViewController(_ controller: Controller, context: Context) {}
+    /// Dit si la page a été ouverte depuis une autre (et non affichée seule dans une feuille).
+    private struct PushReader: UIViewControllerRepresentable {
+        @Binding var isPushed: Bool
+
+        final class Controller: UIViewController {
+            var onChange: (Bool) -> Void = { _ in }
+
+            override func viewWillAppear(_ animated: Bool) {
+                super.viewWillAppear(animated)
+                guard let navigationController else { return }
+                navigationController.navigationBar.overrideUserInterfaceStyle = .dark
+                // iOS coupe ce geste dès que son bouton retour est masqué.
+                navigationController.interactivePopGestureRecognizer?.delegate = PopGesture.shared
+                onChange(navigationController.viewControllers.count > 1)
+            }
+        }
+
+        func makeUIViewController(context: Context) -> Controller {
+            let controller = Controller()
+            controller.onChange = { value in if isPushed != value { isPushed = value } }
+            return controller
+        }
+
+        func updateUIViewController(_ controller: Controller, context: Context) {}
+    }
+
+    private final class PopGesture: NSObject, UIGestureRecognizerDelegate {
+        static let shared = PopGesture()
+
+        // Jamais à la racine ni pendant une transition : la navigation resterait bloquée.
+        func gestureRecognizerShouldBegin(_ gesture: UIGestureRecognizer) -> Bool {
+            guard let navigation = gesture.view?.next as? UINavigationController else { return false }
+            return navigation.viewControllers.count > 1 && navigation.transitionCoordinator == nil
+        }
+
+        func gestureRecognizer(_ gesture: UIGestureRecognizer, shouldBeRequiredToFailBy other: UIGestureRecognizer) -> Bool {
+            other is UIPanGestureRecognizer
+        }
+    }
 }
 
 private struct CurveToneKey: EnvironmentKey {

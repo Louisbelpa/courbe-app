@@ -92,13 +92,9 @@ struct GlobalSearchView: View {
             .background(AppDesign.background)
             // En onglet « Recherche » système, le conteneur haut est étroit (~44 pt) : le tiroir
             // navigationBarDrawer entre en conflit avec la barre UIKit (~54 pt + safe area).
-            .searchable(
-                text: $searchText,
-                placement: isEmbeddedInTab ? .toolbar : .navigationBarDrawer(displayMode: .always),
-                prompt: "Rechercher…"
-            )
+            .modifier(SystemSearchField(text: $searchText, isEmbeddedInTab: isEmbeddedInTab))
             .navigationTitle("Recherche")
-            .appPageHeader()
+            .appPageHeader(search: $searchText)
             .toolbar {
                 if !isEmbeddedInTab {
                     AppToolbarItem(placement: .topBarTrailing) {
@@ -674,5 +670,23 @@ struct GlobalSearchView: View {
         }
         .padding(.horizontal, AppDesign.horizontalPadding)
         .padding(.vertical, 8)
+    }
+}
+
+/// Champ de recherche d'iOS. L'affichage en courbe a le sien, dans l'en-tête coloré (`appPageHeader(search:)`).
+private struct SystemSearchField: ViewModifier {
+    @Binding var text: String
+    let isEmbeddedInTab: Bool
+
+    func body(content: Content) -> some View {
+        if CurveDesign.isActive {
+            content
+        } else {
+            content.searchable(
+                text: $text,
+                placement: isEmbeddedInTab ? .toolbar : .navigationBarDrawer(displayMode: .always),
+                prompt: "Rechercher…"
+            )
+        }
     }
 }

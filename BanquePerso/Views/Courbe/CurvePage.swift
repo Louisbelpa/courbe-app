@@ -40,7 +40,7 @@ struct CurvePage<Content: View>: View {
         .toolbarVisibility(.visible, for: .navigationBar)
         .toolbarBackgroundVisibility(.hidden, for: .navigationBar)
         .toolbarColorScheme(tone.isDark ? .dark : .light, for: .navigationBar)
-        .background { if tone.isDark { CurveBarAppearance().frame(width: 0, height: 0).accessibilityHidden(true) } }
+        .modifier(CurveBackButton())
         .onAppear { if let tab { chrome?.show(tab, owner: owner, tone: tone) } }
         .onDisappear { if let tab { chrome?.hide(tab, owner: owner) } }
     }
