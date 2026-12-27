@@ -119,6 +119,7 @@ jobs:
           shot 6-analyse-sombre -courbeEcran 1
           shot 6-analyse-solde-sombre -courbeEcran 1 -courbeOnglet 3
           shot 6-charge-sombre -courbeEcran 5 -courbeDetail YES
+          shot 6-patrimoine-sombre -courbeEcran 2
           shot 7-classique -curveDesign NO
 
       - uses: actions/upload-artifact@v4
