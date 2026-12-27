@@ -1,0 +1,79 @@
+#if DEBUG
+import Foundation
+import SwiftData
+
+/// Fausses données pour le simulateur (DEBUG uniquement).
+/// Activé par l'argument de lancement `-demoData` ; n'écrit que dans un store sans aucun compte.
+@MainActor
+enum DemoDataSeeder {
+    static var isEnabled: Bool {
+        ProcessInfo.processInfo.arguments.contains("-demoData")
+    }
+
+    static func seedIfNeeded(container: ModelContainer) {
+        guard isEnabled else { return }
+        let context = container.mainContext
+        let existingAccounts = (try? context.fetch(FetchDescriptor<Account>())) ?? []
+        guard existingAccounts.isEmpty else { return }
+
+        let categories = (try? context.fetch(FetchDescriptor<Category>())) ?? []
+        func cat(_ name: String) -> Category? { categories.first { $0.name == name } }
+
+        let courant = Account(name: "Compte courant", balance: 1842.37, sortOrder: 0)
+        let livretA = Account(name: "Livret A", balance: 8450, isSavings: true, sortOrder: 1,
+                              iconName: Account.iconFor(name: "Livret A", isSavings: true), showInEpargneSection: true)
+        let ldds = Account(name: "LDDS", balance: 3200, isSavings: true, sortOrder: 2,
+                           iconName: Account.iconFor(name: "LDDS", isSavings: true), showInEpargneSection: true)
+        [courant, livretA, ldds].forEach { context.insert($0) }
+
+        let cal = Calendar.current
+        let now = Date()
+        func day(_ monthsAgo: Int, _ dayOfMonth: Int) -> Date {
+            let base = cal.date(byAdding: .month, value: -monthsAgo, to: now) ?? now
+            var comps = cal.dateComponents([.year, .month], from: base)
+            comps.day = dayOfMonth
+            comps.hour = 12
+            return cal.date(from: comps) ?? base
+        }
+        let today = cal.component(.day, from: now)
+
+        func add(_ amount: Double, _ date: Date, _ merchant: String, _ type: TransactionType,
+                 category: String? = nil, source: IncomeSource? = nil, recurrent: Bool = false) {
+            guard date <= now else { return }
+            context.insert(Transaction(
+                amount: amount, date: date, type: type, incomeSource: source, merchant: merchant,
+                isRecurrent: recurrent, recurrenceFrequency: recurrent ? .monthly : nil,
+                account: courant, category: category.flatMap(cat)
+            ))
+        }
+
+        for m in 0...3 {
+            add(2650, day(m, 28), "VIR SALAIRE ACME SAS", .income, source: .salary)
+            add(850, day(m, 5), "Loyer appartement", .expense, category: "Logement", recurrent: true)
+            add(39.99, day(m, 8), "Free Mobile", .expense, category: "Logement", recurrent: true)
+            add(13.49, day(m, 12), "Netflix", .expense, category: "Loisirs", recurrent: true)
+            add(11.99, day(m, 15), "Spotify", .expense, category: "Loisirs", recurrent: true)
+            add(86.40, day(m, 20), "Navigo", .expense, category: "Transport", recurrent: true)
+            add(45, day(m, 25), "Mutuelle Alan", .expense, category: "Santé", recurrent: true)
+            // Remboursement récurrent : la participation employeur Navigo.
+            add(43.20, day(m, 26), "Participation transport employeur", .income, source: .refund, recurrent: true)
+            add(18.50, day(m, 18), "Remboursement CPAM", .income, source: .refund)
+
+            let groceries: [(Int, Double, String)] = [(2, 64.12, "Carrefour"), (9, 42.80, "Monoprix"),
+                                                     (16, 71.35, "Carrefour"), (23, 38.90, "Picard")]
+            for (d, a, name) in groceries { add(a, day(m, d), name, .expense, category: "Alimentation") }
+            add(27.50, day(m, 6), "Big Mamma", .expense, category: "Restaurants")
+            add(14.20, day(m, 14), "Deliveroo", .expense, category: "Restaurants")
+            add(32, day(m, 21), "Le Petit Bistrot", .expense, category: "Restaurants")
+            add(19.99, day(m, 11), "Fnac", .expense, category: "Loisirs")
+            add(45.60, day(m, 17), "TotalEnergies", .expense, category: "Transport")
+        }
+        // Quelques mouvements récents pour l'accueil.
+        add(8.40, day(0, max(1, today - 1)), "Boulangerie Paul", .expense, category: "Alimentation")
+        add(23.90, day(0, today), "Uber", .expense, category: "Transport")
+
+        _ = context.safeSave(origin: "DemoDataSeeder")
+        AppLogger.data.info("Données de démo insérées")
+    }
+}
+#endif
