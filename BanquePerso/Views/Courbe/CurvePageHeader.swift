@@ -156,10 +156,10 @@ private struct CurveBarButtonStyle: ButtonStyle {
             .font(.callout.weight(.semibold))
             .foregroundStyle(.white)
             .lineLimit(1)
-            // La barre propose une largeur minimale : « Annuler » y devenait « … ».
-            .fixedSize()
             .padding(.horizontal, 12)
             .frame(minWidth: 40, minHeight: 40)
+            // Sur le bouton entier, fond compris : à gauche, la barre ne propose que la largeur d'une icône.
+            .fixedSize()
             .background(.white.opacity(configuration.isPressed ? 0.3 : 0.16), in: Capsule())
             .opacity(isEnabled ? 1 : 0.5)
             .contentShape(Capsule())
