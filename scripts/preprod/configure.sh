@@ -11,4 +11,5 @@ PB=/usr/libexec/PlistBuddy
 "$PB" -c "Set :CFBundleURLTypes:0:CFBundleURLSchemes:0 banqueperso-preprod" "$PLIST"
 # Numéro tiré de la date (261227.1405) : toujours croissant, que l'envoi parte de GitHub ou de Codemagic.
 "$PB" -c "Set :CFBundleVersion $(date -u +%y%m%d.%-H%M)" "$PLIST"
-cp scripts/preprod/AppIcon.png BanquePerso/Assets.xcassets/AppIcon.appiconset/AppIcon.png
+rm -rf BanquePerso/AppIcon.icon
+cp -R scripts/preprod/AppIcon.icon BanquePerso/AppIcon.icon

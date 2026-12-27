@@ -78,6 +78,15 @@ jobs:
           xcrun simctl uninstall "$SIM_ID" "$ID" || true
           xcrun simctl install "$SIM_ID" "$APP"
           mkdir -p captures
+          # Icône telle qu'iOS la dessine dans chaque apparence de l'écran d'accueil.
+          ICTOOL="$(xcode-select -p)/../Applications/Icon Composer.app/Contents/Executables/ictool"
+          "$ICTOOL" --help > captures/ictool.txt 2>&1 || true
+          for icon in BanquePerso scripts/preprod; do
+            for look in Default Dark ClearLight ClearDark TintedLight TintedDark; do
+              "$ICTOOL" "$icon/AppIcon.icon" --export-image --output-file "$PWD/captures/icone-$(basename $icon)-$look.png" \
+                --platform iOS --rendition $look --width 512 --height 512 --scale 1 >> captures/ictool.txt 2>&1 || true
+            done
+          done
           shot() { # nom, puis arguments de lancement
             name=$1; shift
             xcrun simctl launch --terminate-running-process "$SIM_ID" "$ID" -demoData "$@"
