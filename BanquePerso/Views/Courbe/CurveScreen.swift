@@ -665,17 +665,25 @@ private struct CurveHeader: View {
     /// Les centimes en plus petit : le chiffre qui compte se lit d'abord.
     private var amount: Text {
         let value = reading.value
-        func sized(_ text: Substring, _ size: CGFloat) -> Text {
-            Text(String(text)).font(CurveFont.hero(size)).kerning(-0.03 * size)
+        let size = layout.numberSize
+        func sized(_ text: Substring, _ size: CGFloat, spacing: CGFloat) -> Text {
+            Text(String(text)).font(CurveFont.hero(size)).kerning(spacing * size)
         }
-        guard let comma = value.firstIndex(of: ",") else { return sized(value[...], layout.numberSize) }
-        return sized(value[..<comma], layout.numberSize) + sized(value[comma...], layout.numberSize * 0.45)
+        guard let comma = value.firstIndex(of: ",") else { return sized(value[...], size, spacing: CurveFont.heroSpacing) }
+        let whole = value[..<comma]
+        // Un peu d'air avant la virgule, sinon elle disparaît contre le dernier chiffre.
+        return sized(whole.dropLast(), size, spacing: CurveFont.heroSpacing)
+            + sized(whole.suffix(1), size, spacing: 0.06)
+            + sized(value[comma...], size * 0.45, spacing: 0.02)
     }
 }
 
 /// Police des grands montants : Bricolage Grotesque, réduite à une graisse, avec l'espace fine des milliers en plus.
 enum CurveFont {
     private static let name = "BricolageChiffres-ExtraBold"
+
+    /// Écart entre les chiffres, en part de la taille : serré, sans qu'ils se touchent.
+    static let heroSpacing: CGFloat = -0.005
 
     /// Taille déjà calculée, sans agrandissement supplémentaire.
     static func hero(_ size: CGFloat) -> Font { .custom(name, fixedSize: size) }

@@ -53,7 +53,7 @@ struct CurvePage<Content: View>: View {
                     .lineLimit(2)
                 Text(reading.value)
                     .font(CurveFont.hero(min(numberSize, 80)))
-                    .kerning(-0.03 * min(numberSize, 80))
+                    .kerning(CurveFont.heroSpacing * min(numberSize, 80))
                     .lineLimit(1)
                     .minimumScaleFactor(0.5)
                     .contentTransition(.numericText())
