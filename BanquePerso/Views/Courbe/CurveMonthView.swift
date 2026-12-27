@@ -365,7 +365,7 @@ struct CurveMonthView<Notices: View>: View {
         let after: Double = vm.projectedBalance
         let isShort = after < 0
         Text(after.currencyFormatted)
-            .font(.system(.largeTitle, design: .rounded, weight: .bold))
+            .font(CurveFont.title)
             .monospacedDigit()
             .lineLimit(1)
             .minimumScaleFactor(0.6)
@@ -453,7 +453,7 @@ struct CurveMonthView<Notices: View>: View {
             VStack(alignment: .leading, spacing: 0) {
                 Text(title).font(.subheadline).foregroundStyle(CurvePalette.dim)
                 Text(amount.wholeEuros)
-                    .font(.system(.title2, design: .rounded, weight: .bold))
+                    .font(CurveFont.subtitle)
                     .monospacedDigit()
                     .foregroundStyle(color)
                     .blur(radius: prefs.maskAmounts ? 9 : 0)
@@ -701,7 +701,7 @@ private struct WhatIfSheet: View {
             Text("Et si tu dépensais…")
                 .font(.headline)
             Text(spending.wholeEuros)
-                .font(.system(.largeTitle, design: .rounded, weight: .bold))
+                .font(CurveFont.title)
                 .monospacedDigit()
                 .contentTransition(.numericText())
             Slider(value: $spending, in: 0...(maximum / 10).rounded(.up) * 10, step: 10) {

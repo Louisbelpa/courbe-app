@@ -1198,7 +1198,6 @@ extension ChargesView {
         let paidAmount: Double = paid.reduce(0) { $0 + $1.monthlyEquivalent }
         let ended = endedChargeItemsCache + endedRefundItemsCache
         let awaited: Double = pendingRefundsAmount + expectedRefundsAmount
-        curveShortcuts
         if chargeItems.isEmpty {
             CurveCard {
                 Text("Aucune charge récurrente. « Détecter » les cherche dans tes opérations.")
@@ -1225,6 +1224,7 @@ extension ChargesView {
                 }
             }
         }
+        curveShortcuts
         CurveCard {
             CurveCardTitle(
                 text: "Remboursements",

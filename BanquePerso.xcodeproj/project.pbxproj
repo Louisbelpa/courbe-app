@@ -52,6 +52,7 @@
 		9DDA7BDDFB682F002FA62967 /* CurrencyFormatter.swift in Sources */ = {isa = PBXBuildFile; fileRef = 09AA0E2A88AF04CC398FF09A /* CurrencyFormatter.swift */; };
 		A1B2C3D4E5F6789012345671 /* FinaryAccount.swift in Sources */ = {isa = PBXBuildFile; fileRef = A1B2C3D4E5F6789012345670 /* FinaryAccount.swift */; };
 		A1B2C3D4E5F6789012345675 /* FinaryView.swift in Sources */ = {isa = PBXBuildFile; fileRef = A1B2C3D4E5F6789012345674 /* FinaryView.swift */; };
+		C0BBE000000000000000A023 /* BricolageChiffres.ttf in Resources */ = {isa = PBXBuildFile; fileRef = C0BBE000000000000000A024 /* BricolageChiffres.ttf */; };
 		C0BBE000000000000000A021 /* AppIcon.icon in Resources */ = {isa = PBXBuildFile; fileRef = C0BBE000000000000000A022 /* AppIcon.icon */; };
 		A6A950ED71671CEE54B48040 /* Assets.xcassets in Resources */ = {isa = PBXBuildFile; fileRef = 10CE7E0129D4E15B7B206C0F /* Assets.xcassets */; };
 		ACCTED1TV1EW /* AccountEditView.swift in Sources */ = {isa = PBXBuildFile; fileRef = ACCTED1TV1EX /* AccountEditView.swift */; };
@@ -206,6 +207,7 @@
 /* Begin PBXFileReference section */
 		09158BBC2C6F9B2EB8761B9C /* TransactionListView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = TransactionListView.swift; sourceTree = "<group>"; };
 		09AA0E2A88AF04CC398FF09A /* CurrencyFormatter.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = CurrencyFormatter.swift; sourceTree = "<group>"; };
+		C0BBE000000000000000A024 /* BricolageChiffres.ttf */ = {isa = PBXFileReference; lastKnownFileType = file; path = Fonts/BricolageChiffres.ttf; sourceTree = "<group>"; };
 		C0BBE000000000000000A022 /* AppIcon.icon */ = {isa = PBXFileReference; lastKnownFileType = folder.iconcomposer.icon; path = AppIcon.icon; sourceTree = "<group>"; };
 		10CE7E0129D4E15B7B206C0F /* Assets.xcassets */ = {isa = PBXFileReference; lastKnownFileType = folder.assetcatalog; path = Assets.xcassets; sourceTree = "<group>"; };
 		2882CBF7D26F2C191AA4693F /* RecentCategoryPickerSheet.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = RecentCategoryPickerSheet.swift; sourceTree = "<group>"; };
@@ -433,6 +435,7 @@
 		1BD6D72A6514F175F0E3B2C3 /* BanquePerso */ = {
 			isa = PBXGroup;
 			children = (
+				C0BBE000000000000000A024 /* BricolageChiffres.ttf */,
 				C0BBE000000000000000A022 /* AppIcon.icon */,
 				10CE7E0129D4E15B7B206C0F /* Assets.xcassets */,
 				63485C8E7B0B472944FED155 /* BanquePerso.entitlements */,
@@ -824,6 +827,7 @@
 			isa = PBXResourcesBuildPhase;
 			buildActionMask = 2147483647;
 			files = (
+				C0BBE000000000000000A023 /* BricolageChiffres.ttf in Resources */,
 				C0BBE000000000000000A021 /* AppIcon.icon in Resources */,
 				A6A950ED71671CEE54B48040 /* Assets.xcassets in Resources */,
 				ICALTICMIN2xBF /* AppIcon-minuit@2x.png in Resources */,

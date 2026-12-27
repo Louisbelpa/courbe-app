@@ -17,6 +17,8 @@ enum CurvePalette {
     static let warning = ThemePalette.adaptive(light: 0xF2B544, dark: 0xF2B544)
     static let onWarning = ThemePalette.adaptive(light: 0x2A1D05, dark: 0x2A1D05)
     static let problem = ThemePalette.adaptive(light: 0xB23A2E, dark: 0xF08D80)
+    /// Jour choisi sur la courbe.
+    static let dot = ThemePalette.adaptive(light: 0xE8A94A, dark: 0xE8A94A)
     /// Marge des textes de l'en-tête coloré.
     static let margin: CGFloat = 22
     /// Marge des cartes.
@@ -34,42 +36,25 @@ struct CurveTone: Equatable {
 
     static func == (lhs: CurveTone, rhs: CurveTone) -> Bool { lhs.name == rhs.name }
 
-    /// Bas du dégradé. Le jaune reste clair : son texte est foncé.
-    /// En sombre, moins noir qu'en clair : la zone colorée doit se détacher du fond.
-    var deep: Color {
-        let base = UIColor(fill)
-        let isDark = isDark
-        return Color(UIColor { traits in
-            let shade: CGFloat = isDark ? (traits.userInterfaceStyle == .dark ? 0.3 : 0.6) : 0.1
-            var red: CGFloat = 0, green: CGFloat = 0, blue: CGFloat = 0, alpha: CGFloat = 0
-            base.resolvedColor(with: traits).getRed(&red, green: &green, blue: &blue, alpha: &alpha)
-            return UIColor(red: red * (1 - shade), green: green * (1 - shade), blue: blue * (1 - shade), alpha: alpha)
-        })
-    }
+    /// Point du jour choisi : doré, ou foncé sur le jaune.
+    var dot: Color { isDark ? CurvePalette.dot : text }
 
-    /// Trait de la courbe sur fond noir.
-    var line: Color { fill.mix(with: .white, by: 0.5) }
-
-    /// - Parameter end: hauteur où le dégradé se termine, de 0 à 1.
-    func gradient(to end: CGFloat) -> LinearGradient {
-        LinearGradient(colors: [fill, deep], startPoint: UnitPoint(x: 0.5 - 0.43 * end, y: 0), endPoint: UnitPoint(x: 0.5 + 0.43 * end, y: end))
-    }
-
-    /// En-tête d'une page : de haut en bas, pour rejoindre la vague dessinée dessous.
-    var pageGradient: LinearGradient { LinearGradient(colors: [fill, deep], startPoint: .top, endPoint: .bottom) }
-
-    static func month(_ theme: AccentTheme) -> CurveTone { CurveTone(name: "mois-\(theme.rawValue)", fill: theme.accentFill) }
+    static func month(_ theme: AccentTheme) -> CurveTone { CurveTone(
+        name: "mois-\(theme.rawValue)",
+        // Grand aplat : un vert un peu plus vif que l'accent.
+        fill: theme == .foret ? ThemePalette.adaptive(light: 0x1F6B4F, dark: 0x1F6B4F) : theme.accentFill
+    ) }
     static let tight = CurveTone(name: "serre", fill: CurvePalette.warning, text: CurvePalette.onWarning, isDark: false)
     static let overdraft = CurveTone(name: "decouvert", fill: ThemePalette.adaptive(light: 0xB23A2E, dark: 0xB23A2E))
-    static let charges = CurveTone(name: "charges", fill: ThemePalette.adaptive(light: 0x17707D, dark: 0x17707D))
+    static let charges = CurveTone(name: "charges", fill: ThemePalette.adaptive(light: 0x0E7C8C, dark: 0x0E7C8C))
     static let settings = CurveTone(name: "reglages", fill: ThemePalette.adaptive(light: 0x4C5563, dark: 0x4C5563))
-    static let wealth = CurveTone(name: "patrimoine", fill: ThemePalette.adaptive(light: 0x7D3A6D, dark: 0x7D3A6D))
+    static let wealth = CurveTone(name: "patrimoine", fill: ThemePalette.adaptive(light: 0x8E3273, dark: 0x8E3273))
 
     /// Bleu nuit, sauf si l'écran Mois l'est déjà.
     static func analysis(_ theme: AccentTheme) -> CurveTone {
         theme == .minuit
             ? CurveTone(name: "analyse-minuit", fill: ThemePalette.adaptive(light: 0x3F3A66, dark: 0x3F3A66))
-            : CurveTone(name: "analyse", fill: ThemePalette.adaptive(light: 0x454BA8, dark: 0x454BA8))
+            : CurveTone(name: "analyse", fill: ThemePalette.adaptive(light: 0x4147B8, dark: 0x4147B8))
     }
 }
 
@@ -150,7 +135,8 @@ struct CurveLayout {
 
     static let buttonHeight: CGFloat = 42
     static let periodHeight: CGFloat = 38
-    private static let curveHeight: CGFloat = 96
+    /// Grande courbe, un peu moins haute sur un petit écran.
+    private var curveHeight: CGFloat { min(176, max(110, height * 0.2)) }
 
     private func mix(_ expanded: CGFloat, _ collapsed: CGFloat, _ progress: CGFloat) -> CGFloat {
         expanded + (collapsed - expanded) * progress
@@ -158,12 +144,12 @@ struct CurveLayout {
 
     var labelTop: CGFloat { safeTop + 60 }
     var numberTop: CGFloat { safeTop + 81 }
-    var captionTop: CGFloat { numberTop + numberSize * 1.1 + 2 }
+    var captionTop: CGFloat { numberTop + numberSize * 1.05 + 2 }
     /// Bas de l'en-tête une fois la courbe réduite : une simple barre avec le montant.
     var barBottom: CGFloat { safeTop + 56 }
 
     func curveTop(_ p: CGFloat) -> CGFloat { mix(captionTop + Self.periodHeight + 38, barBottom, p) }
-    func curveBottom(_ p: CGFloat) -> CGFloat { mix(captionTop + Self.periodHeight + 38 + Self.curveHeight, barBottom, p) }
+    func curveBottom(_ p: CGFloat) -> CGFloat { mix(captionTop + Self.periodHeight + 38 + curveHeight, barBottom, p) }
     func listTop(_ p: CGFloat) -> CGFloat { mix(curveBottom(0) + (hasAxis ? 30 : 8), barBottom, p) }
 
     /// Distance de défilement qui fait passer la courbe d'entière à réduite.
@@ -195,7 +181,7 @@ struct CurveScreen<Content: View>: View {
     @State private var position = ScrollPosition(edge: .top)
     @State private var owner = UUID()
     @State private var isRefreshing = false
-    @ScaledMetric(relativeTo: .largeTitle) private var heroSize: CGFloat = 62
+    @ScaledMetric(relativeTo: .largeTitle) private var heroSize: CGFloat = 86
     @Environment(CurveChrome.self) private var chrome
     @Environment(ProfileManager.self) private var profileManager
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
@@ -209,7 +195,7 @@ struct CurveScreen<Content: View>: View {
                 height: geo.size.height + geo.safeAreaInsets.top + geo.safeAreaInsets.bottom,
                 safeTop: geo.safeAreaInsets.top,
                 safeBottom: geo.safeAreaInsets.bottom,
-                numberSize: min(heroSize, 92),
+                numberSize: min(heroSize, 104),
                 hasAxis: !trace.axis.isEmpty
             )
             ZStack(alignment: .top) {
@@ -380,9 +366,6 @@ private struct CurveStage: View {
     let trace: CurveTrace
     let isMasked: Bool
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
-    @Environment(\.colorScheme) private var colorScheme
-
-    private var isNight: Bool { colorScheme == .dark }
 
     var body: some View {
         let p = scroll.progress
@@ -390,29 +373,7 @@ private struct CurveStage: View {
         ZStack(alignment: .topLeading) {
             let shape = CurveFill(heights: CurveVector(geometry.heights), top: geometry.top, bottom: geometry.bottom)
             Group {
-                // Liseré clair sous la courbe ; sur fond noir il se perdrait, un trait le remplace.
-                if !isNight {
-                    CurveFill(heights: CurveVector(geometry.heights), top: geometry.top + 10, bottom: geometry.bottom + 10)
-                        .fill(tone.fill.opacity(0.3))
-                        .opacity(1 - p)
-                }
-                shape.fill(tone.gradient(to: max(0.1, geometry.bottom / max(1, layout.height))))
-                // À droite d'aujourd'hui : ce qui est prévu.
-                // Voile au pied de la courbe seulement : plus haut, il couperait les boutons et le montant.
-                if let today = trace.today {
-                    LinearGradient(colors: [tone.text.opacity(0), tone.text.opacity(0.12)], startPoint: .top, endPoint: .bottom)
-                        .frame(height: max(0, geometry.bottom - veilTop))
-                        .frame(maxHeight: .infinity, alignment: .top)
-                        .padding(.top, veilTop)
-                        .padding(.leading, max(0, geometry.point(today, width: layout.width).x))
-                        .clipShape(shape)
-                        .opacity(1 - p)
-                }
-                if isNight {
-                    CurveLine(heights: CurveVector(geometry.heights), top: geometry.top, bottom: geometry.bottom)
-                        .stroke(tone.line, style: StrokeStyle(lineWidth: 3, lineJoin: .round))
-                        .opacity(1 - p)
-                }
+                shape.fill(tone.fill)
             }
             .animation(reduceMotion ? nil : AppMotion.easeMedium, value: trace.values)
 
@@ -428,7 +389,7 @@ private struct CurveStage: View {
             ForEach(trace.marks.filter { $0 != trace.selected }, id: \.self) { index in
                 Circle()
                     .fill(CurvePalette.background)
-                    .stroke(isNight ? tone.line : tone.fill, lineWidth: 2)
+                    .stroke(tone.fill, lineWidth: 2.5)
                     .frame(width: 9, height: 9)
                     .position(geometry.point(index, width: layout.width))
             }
@@ -436,7 +397,7 @@ private struct CurveStage: View {
 
             if let today = trace.today, today != trace.selected {
                 Circle()
-                    .fill(isNight ? tone.line : tone.fill)
+                    .fill(tone.fill)
                     .stroke(CurvePalette.background, lineWidth: 3)
                     .frame(width: 13, height: 13)
                     .position(geometry.point(today, width: layout.width))
@@ -455,9 +416,9 @@ private struct CurveStage: View {
                     .opacity(max(0, 1 - 2 * p))
                 }
                 Circle()
-                    .fill(isNight ? Color.white : tone.fill)
-                    .stroke(isNight ? tone.deep : CurvePalette.background, lineWidth: 5)
-                    .frame(width: 22, height: 22)
+                    .fill(tone.dot)
+                    .stroke(CurvePalette.background, lineWidth: 6)
+                    .frame(width: 26, height: 26)
                     .position(point)
                     .opacity(max(0, 1 - 2 * p))
             }
@@ -470,8 +431,6 @@ private struct CurveStage: View {
         }
         .frame(width: layout.width, height: layout.height, alignment: .topLeading)
     }
-
-    private var veilTop: CGFloat { layout.captionTop + CurveLayout.periodHeight + 6 }
 
     /// Montants du plus haut point et du dernier, sauf s'ils touchent le point choisi.
     @ViewBuilder
@@ -566,28 +525,6 @@ struct CurveFill: Shape {
     }
 }
 
-/// Le bord seul de `CurveFill`.
-private struct CurveLine: Shape {
-    var heights: CurveVector
-    let top: CGFloat
-    let bottom: CGFloat
-
-    var animatableData: CurveVector {
-        get { heights }
-        set { heights = newValue }
-    }
-
-    func path(in rect: CGRect) -> Path {
-        let count = heights.values.count
-        guard count > 1 else { return Path() }
-        return Path { path in
-            path.addLines(heights.values.enumerated().map { index, height in
-                CGPoint(x: rect.width * CGFloat(index) / CGFloat(count - 1), y: bottom - CGFloat(height) * (bottom - top))
-            })
-        }
-    }
-}
-
 struct CurveVector: VectorArithmetic {
     var values: [Double]
 
@@ -651,31 +588,18 @@ private struct CurveHeader: View {
     private func labelRow(width: CGFloat) -> some View {
         HStack(spacing: 8) {
             Text(reading.label)
-                .font(.body.weight(.medium))
+                .font(.body.weight(.semibold))
                 .lineLimit(1)
                 .minimumScaleFactor(0.7)
+                .allowsHitTesting(false)
             if isBusy || scroll.pull > 24 {
                 ProgressView()
                     .controlSize(.small)
                     .tint(tone.text)
                     .opacity(isBusy ? 1 : Double(min(1, scroll.pull / 72)))
             }
-        }
-        .frame(width: width, alignment: .leading)
-        .offset(x: CurvePalette.margin, y: layout.labelTop)
-        .allowsHitTesting(false)
-    }
-
-    private func amountRow(width: CGFloat) -> some View {
-        HStack(spacing: 8) {
-            amount
-                .monospacedDigit()
-                .lineLimit(1)
-                .minimumScaleFactor(0.4)
-                .contentTransition(.numericText())
-                .blur(radius: isMasked && reading.isAmount ? 18 : 0)
-                .allowsHitTesting(false)
             Spacer(minLength: 0)
+            // Ici plutôt qu'à côté du montant, qui a besoin de toute la largeur.
             Button {
                 HapticService.selection()
                 prefs.maskAmounts.toggle()
@@ -689,8 +613,20 @@ private struct CurveHeader: View {
             .padding(.trailing, -10)
             .accessibilityLabel(isMasked ? "Afficher les montants" : "Masquer les montants")
         }
-        .frame(width: width, height: layout.numberSize * 1.1, alignment: .leading)
-        .offset(x: CurvePalette.margin, y: layout.numberTop)
+        .frame(width: width, height: 24, alignment: .leading)
+        .offset(x: CurvePalette.margin, y: layout.labelTop)
+    }
+
+    private func amountRow(width: CGFloat) -> some View {
+        amount
+            .lineLimit(1)
+            .minimumScaleFactor(0.4)
+            .contentTransition(.numericText())
+            .blur(radius: isMasked && reading.isAmount ? 22 : 0)
+            .frame(width: width, height: layout.numberSize * 1.05, alignment: .leading)
+            // Le dessin du premier chiffre commence un peu après son bord.
+            .offset(x: CurvePalette.margin - 3, y: layout.numberTop)
+            .allowsHitTesting(false)
     }
 
     private func captionRow(width: CGFloat) -> some View {
@@ -729,11 +665,23 @@ private struct CurveHeader: View {
     /// Les centimes en plus petit : le chiffre qui compte se lit d'abord.
     private var amount: Text {
         let value = reading.value
-        func sized(_ size: CGFloat) -> Font { .system(size: size, weight: .bold, design: .rounded) }
-        guard let comma = value.firstIndex(of: ",") else { return Text(value).font(sized(layout.numberSize)) }
-        return Text(String(value[..<comma])).font(sized(layout.numberSize))
-            + Text(String(value[comma...])).font(sized(layout.numberSize * 0.52))
+        func sized(_ text: Substring, _ size: CGFloat) -> Text {
+            Text(String(text)).font(CurveFont.hero(size)).kerning(-0.03 * size)
+        }
+        guard let comma = value.firstIndex(of: ",") else { return sized(value[...], layout.numberSize) }
+        return sized(value[..<comma], layout.numberSize) + sized(value[comma...], layout.numberSize * 0.45)
     }
+}
+
+/// Police des grands montants : Bricolage Grotesque, réduite à une graisse, avec l'espace fine des milliers en plus.
+enum CurveFont {
+    private static let name = "BricolageChiffres-ExtraBold"
+
+    /// Taille déjà calculée, sans agrandissement supplémentaire.
+    static func hero(_ size: CGFloat) -> Font { .custom(name, fixedSize: size) }
+    /// Montant principal d'une carte ou d'une page ; suit la taille de texte d'iOS.
+    static let title = Font.custom(name, size: 36, relativeTo: .largeTitle)
+    static let subtitle = Font.custom(name, size: 23, relativeTo: .title2)
 }
 
 /// Mois ou année affichés, avec un menu pour en changer.

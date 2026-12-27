@@ -43,7 +43,7 @@ private struct CurvePageHeader: ViewModifier {
                         Text(reading.label)
                             .font(.subheadline.weight(.semibold))
                         Text(reading.value)
-                            .font(.system(.largeTitle, design: .rounded, weight: .bold))
+                            .font(CurveFont.title)
                             .monospacedDigit()
                             .minimumScaleFactor(0.5)
                             .blur(radius: isMasked && reading.isAmount ? 12 : 0)
@@ -60,14 +60,10 @@ private struct CurvePageHeader: ViewModifier {
             }
             .frame(maxWidth: .infinity, alignment: .leading)
             .background {
-                // Sans montant, l'en-tête est trop court pour un dégradé.
-                ZStack {
-                    tone.fill.ignoresSafeArea(edges: .top)
-                    if reading != nil { tone.pageGradient }
-                }
+                tone.fill.ignoresSafeArea(edges: .top)
             }
             CurveFill(heights: CurveVector(heights), top: -1, bottom: 26)
-                .fill(reading == nil ? tone.fill : tone.deep)
+                .fill(tone.fill)
                 .frame(height: 34)
                 .allowsHitTesting(false)
                 .accessibilityHidden(true)

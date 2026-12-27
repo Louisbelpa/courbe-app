@@ -52,8 +52,8 @@ struct CurvePage<Content: View>: View {
                     .font(.body.weight(.semibold))
                     .lineLimit(2)
                 Text(reading.value)
-                    .font(.system(size: min(numberSize, 72), weight: .bold, design: .rounded))
-                    .monospacedDigit()
+                    .font(CurveFont.hero(min(numberSize, 80)))
+                    .kerning(-0.03 * min(numberSize, 80))
                     .lineLimit(1)
                     .minimumScaleFactor(0.5)
                     .contentTransition(.numericText())
@@ -67,14 +67,12 @@ struct CurvePage<Content: View>: View {
             .frame(maxWidth: .infinity, alignment: .leading)
             // Déborde vers le haut : pas de blanc quand on tire la page.
             .background {
-                ZStack {
-                    tone.fill.padding(.top, -900)
-                    tone.pageGradient
-                }
-                .padding(.bottom, -1)
+                tone.fill
+                    .padding(.top, -900)
+                    .padding(.bottom, -1)
             }
             CurveFill(heights: CurveVector(heights), top: 10, bottom: Self.curveHeight - 14)
-                .fill(tone.deep)
+                .fill(tone.fill)
                 .frame(height: Self.curveHeight)
                 .accessibilityHidden(true)
         }
