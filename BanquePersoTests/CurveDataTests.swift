@@ -166,6 +166,15 @@ final class CurveDataTests: XCTestCase {
         XCTAssertEqual(BankLabel.pretty("(FACTURE: 939384)"), "Facture: 939384")
     }
 
+    func testSalaryDoesNotFlattenTheMonth() {
+        XCTAssertEqual(CurveSampler.capped([800, 500, 300, 2_300], at: 3), [800, 500, 300, 860])
+        // Rien à limiter : pas de salaire, ou un salaire qui ne dépasse pas le reste.
+        XCTAssertEqual(CurveSampler.capped([800, 500, 300], at: nil), [800, 500, 300])
+        XCTAssertEqual(CurveSampler.capped([800, 500, 300, 700], at: 3), [800, 500, 300, 700])
+        // Mois plat : quelques euros d'écart ne deviennent pas une montagne.
+        XCTAssertEqual(CurveSampler.capped([100, 101, 100, 2_100], at: 3), [100, 101, 100, 600])
+    }
+
     func testDatesAndAmountsAreReadable() {
         XCTAssertEqual(CurveDates.short(date(2026, 12, 1)), "1er décembre")
         XCTAssertEqual(CurveDates.short(date(2026, 12, 21)), "21 décembre")

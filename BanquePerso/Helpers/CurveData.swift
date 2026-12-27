@@ -30,6 +30,18 @@ enum CurveSampler {
         }
     }
 
+    /// Limite un montant très au-dessus des autres (le salaire), pour que le reste garde sa hauteur.
+    static func capped(_ values: [Double], at index: Int?) -> [Double] {
+        guard let index, values.indices.contains(index), values.count > 2 else { return values }
+        let others = values.enumerated().filter { $0.offset != index }.map(\.element)
+        guard let low = others.min(), let high = others.max(), values[index] > high else { return values }
+        // Mois presque plat : garder un quart de la hauteur réelle, sinon quelques euros feraient une montagne.
+        let top = max(high + (high - low) * 0.12, low + (values[index] - low) * 0.25)
+        var result = values
+        result[index] = min(values[index], top)
+        return result
+    }
+
     /// Hauteur de la courbe à une position horizontale (0 à gauche, 1 à droite).
     static func value(_ samples: [Double], at fraction: Double) -> Double {
         guard samples.count > 1 else { return samples.first ?? 0 }
@@ -196,6 +208,13 @@ struct BalanceTimeline: Equatable, Sendable {
     /// Jour le plus bas entre aujourd'hui et la veille du salaire.
     func lowestDay(in values: [Double]) -> Int {
         (today..<end).min { values[$0] < values[$1] } ?? today
+    }
+
+    /// Milieu des jours qui se suivent au plus bas.
+    func lowestStretch(in values: [Double]) -> Int {
+        let first = lowestDay(in: values)
+        let last = (first..<max(first + 1, end)).prefix { values.indices.contains($0) && abs(values[$0] - values[first]) < 0.01 }.last ?? first
+        return (first + last) / 2
     }
 
     /// Courbe si l'on dépensait `amount` ce jour-là.

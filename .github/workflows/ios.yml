@@ -95,6 +95,7 @@ jobs:
           }
           shot 0-demarrage || true
           xcrun simctl ui "$SIM_ID" appearance light
+          shot 1-ouverture -courbeOuverture YES
           shot 1-mois
           shot 1-mois-reduit -courbeDefilement 700
           shot 1-mois-precedent -courbeMois 1

@@ -27,6 +27,7 @@ struct CurveWealthView: View {
 
     private var dashboard: DashboardViewModel { DashboardViewModel.retainedViewModel(forProfileId: profile.id) }
     private var isMasked: Bool { prefs.maskAmounts }
+    private var theme: AccentTheme { ProfilePreferences.readAccentTheme(for: profile.id) }
 
     private var investments: [FinaryAccount] {
         guard profile.showBourse else { return [] }
@@ -60,7 +61,7 @@ struct CurveWealthView: View {
         let selected = chosenDate.flatMap { date in points.firstIndex { $0.date == date } }
         CurveScreen(
             tab: CurveTab.wealth,
-            tone: .wealth,
+            tone: .wealth(theme),
             reading: reading(points, selected: selected),
             trace: CurveTrace(
                 values: points.count > 1 ? points.map(\.total) : [points[0].total, points[0].total],
@@ -188,7 +189,7 @@ struct CurveWealthView: View {
         } label: {
             CurveCard {
                 CurveCardTitle(text: goal.name, trailing: "\(Int((goal.progress * 100).rounded())) %")
-                CurveShareBar(parts: [(goal.progress, CurveTone.wealth.fill)])
+                CurveShareBar(parts: [(goal.progress, CurveTone.wealth(theme).fill)])
                     .padding(.vertical, 6)
                 Text("Reste \(goal.remaining.wholeEuros) sur \(goal.targetAmount.wholeEuros)")
                     .font(.subheadline)

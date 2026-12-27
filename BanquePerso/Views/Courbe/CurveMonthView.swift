@@ -204,13 +204,15 @@ struct CurveMonthView<Notices: View>: View {
         guard let timeline else { return CurveTrace(values: [0, 0]) }
         let values = simulated
         let selected = showWhatIf ? timeline.lowestDay(in: values) : shownDay ?? timeline.today
-        let marks = Set(timeline.items.filter { $0.day > timeline.today && $0.kind != .salary }.map(\.day))
+        let hasForecast = !timeline.isPast
         return CurveTrace(
             values: values,
             isSoftened: true,
             selected: selected,
             today: timeline.isPast ? nil : timeline.today,
-            marks: marks.sorted(),
+            forecastStart: hasForecast ? timeline.today : nil,
+            salary: hasForecast ? timeline.end : nil,
+            lowest: hasForecast ? timeline.lowestStretch(in: values) : nil,
             reference: (values.min() ?? 0) < 0 ? 0 : nil,
             axis: axis(timeline)
         )

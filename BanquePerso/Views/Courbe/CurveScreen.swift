@@ -39,22 +39,30 @@ struct CurveTone: Equatable {
     /// Point du jour choisi : doré, ou foncé sur le jaune.
     var dot: Color { isDark ? CurvePalette.dot : text }
 
-    static func month(_ theme: AccentTheme) -> CurveTone { CurveTone(
-        name: "mois-\(theme.rawValue)",
-        // Grand aplat : un vert un peu plus vif que l'accent.
-        fill: theme == .foret ? ThemePalette.adaptive(light: 0x1F6B4F, dark: 0x1F6B4F) : theme.accentFill
-    ) }
+    // Une nuance du thème par onglet : on reconnaît le profil à la famille de couleurs, l'onglet à la nuance.
+    // Réglées à la main : texte blanc lisible, et aucune proche du rouge du découvert.
+    static func month(_ theme: AccentTheme) -> CurveTone { CurveTone(name: "mois-\(theme.rawValue)", fill: theme.accentFill) }
+    static func charges(_ theme: AccentTheme) -> CurveTone { shade("charges", theme, shades(theme).charges) }
+    static func analysis(_ theme: AccentTheme) -> CurveTone { shade("analyse", theme, shades(theme).analysis) }
+    static func wealth(_ theme: AccentTheme) -> CurveTone { shade("patrimoine", theme, shades(theme).wealth) }
     static let tight = CurveTone(name: "serre", fill: CurvePalette.warning, text: CurvePalette.onWarning, isDark: false)
     static let overdraft = CurveTone(name: "decouvert", fill: ThemePalette.adaptive(light: 0xB23A2E, dark: 0xB23A2E))
-    static let charges = CurveTone(name: "charges", fill: ThemePalette.adaptive(light: 0x0E7C8C, dark: 0x0E7C8C))
-    static let settings = CurveTone(name: "reglages", fill: ThemePalette.adaptive(light: 0x4C5563, dark: 0x4C5563))
-    static let wealth = CurveTone(name: "patrimoine", fill: ThemePalette.adaptive(light: 0x8E3273, dark: 0x8E3273))
 
-    /// Bleu nuit, sauf si l'écran Mois l'est déjà.
-    static func analysis(_ theme: AccentTheme) -> CurveTone {
-        theme == .minuit
-            ? CurveTone(name: "analyse-minuit", fill: ThemePalette.adaptive(light: 0x3F3A66, dark: 0x3F3A66))
-            : CurveTone(name: "analyse", fill: ThemePalette.adaptive(light: 0x4147B8, dark: 0x4147B8))
+    private static func shade(_ name: String, _ theme: AccentTheme, _ hex: UInt32) -> CurveTone {
+        CurveTone(name: "\(name)-\(theme.rawValue)", fill: ThemePalette.adaptive(light: hex, dark: hex))
+    }
+
+    private static func shades(_ theme: AccentTheme) -> (charges: UInt32, analysis: UInt32, wealth: UInt32) {
+        switch theme {
+        case .foret: return (0x00513A, 0x00665E, 0x3F7340)
+        case .lagon: return (0x005667, 0x006A94, 0x058179)
+        case .minuit: return (0x201F6C, 0x4B3B91, 0x1A549A)
+        case .iris: return (0x482B9C, 0x6E3DAE, 0x3E56C3)
+        case .pivoine: return (0x9E215A, 0xAB317D, 0xA54899)
+        case .bordeaux: return (0x61152A, 0x782C50, 0x7E3E6F)
+        case .braise: return (0x8F3C12, 0xB15500, 0xAB6600)
+        case .encre: return (0x1E1D23, 0x434554, 0x575A6A)
+        }
     }
 }
 
@@ -98,8 +106,12 @@ struct CurveTrace: Equatable {
     var selected: Int?
     /// Point creux : aujourd'hui, quand une autre date est choisie.
     var today: Int?
-    /// Petits points : échéances à venir.
-    var marks: [Int] = []
+    /// À partir d'ici, ce n'est qu'une prévision : hachures sous la courbe.
+    var forecastStart: Int?
+    /// Jour du salaire : il sort par le haut, sinon il aplatit tout le reste du mois.
+    var salary: Int?
+    /// Point le plus bas à venir, affiché avec son montant.
+    var lowest: Int?
     /// Ligne pointillée (zéro, objectif).
     var reference: Double?
     /// Dates sous la courbe.
@@ -366,11 +378,16 @@ private struct CurveStage: View {
     let trace: CurveTrace
     let isMasked: Bool
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @Environment(\.colorScheme) private var colorScheme
 
     var body: some View {
         let p = scroll.progress
         let geometry = CurveGeometry(trace: trace, top: layout.curveTop(p), bottom: layout.curveBottom(p) + scroll.pull)
         ZStack(alignment: .topLeading) {
+            if let start = trace.forecastStart, trace.values.count > 1 {
+                hatching(from: geometry.x(start, width: layout.width), geometry: geometry)
+                    .opacity(1 - p)
+            }
             let shape = CurveFill(heights: CurveVector(geometry.heights), top: geometry.top, bottom: geometry.bottom)
             Group {
                 shape.fill(tone.fill)
@@ -385,15 +402,6 @@ private struct CurveStage: View {
                 .stroke(CurvePalette.dim.opacity(0.7), style: StrokeStyle(lineWidth: 1.5, dash: [3, 5]))
                 .opacity(1 - p)
             }
-
-            ForEach(trace.marks.filter { $0 != trace.selected }, id: \.self) { index in
-                Circle()
-                    .fill(CurvePalette.background)
-                    .stroke(tone.fill, lineWidth: 2.5)
-                    .frame(width: 9, height: 9)
-                    .position(geometry.point(index, width: layout.width))
-            }
-            .opacity(1 - p)
 
             if let today = trace.today, today != trace.selected {
                 Circle()
@@ -432,9 +440,48 @@ private struct CurveStage: View {
         .frame(width: layout.width, height: layout.height, alignment: .topLeading)
     }
 
-    /// Montants du plus haut point et du dernier, sauf s'ils touchent le point choisi.
+    /// Sous la courbe, de plus en plus légères vers le bas. La couleur du haut, dessinée après, les découpe.
+    private func hatching(from x: CGFloat, geometry: CurveGeometry) -> some View {
+        CurveHatch()
+            .stroke(tone.fill.opacity(colorScheme == .dark ? 0.7 : 0.38), lineWidth: 1.8)
+            .frame(width: max(0, layout.width - x), height: max(0, geometry.bottom - geometry.top + 26))
+            .clipped()
+            .mask(LinearGradient(colors: [.black, .clear], startPoint: .top, endPoint: .bottom))
+            .offset(x: x, y: geometry.top)
+            .accessibilityHidden(true)
+    }
+
+    /// Le montant le plus bas à venir ; sinon ceux du plus haut point et du dernier, sauf s'ils touchent le point choisi.
     @ViewBuilder
     private func amounts(_ geometry: CurveGeometry) -> some View {
+        if let lowest = trace.lowest {
+            lowestAmount(lowest, geometry)
+        } else if trace.forecastStart == nil {
+            extremes(geometry)
+        }
+    }
+
+    @ViewBuilder
+    private func lowestAmount(_ index: Int, _ geometry: CurveGeometry) -> some View {
+        let half: CGFloat = 82
+        let x = min(layout.width - half - 8, max(half + 8, geometry.x(index, width: layout.width)))
+        // Au-dessus de la courbe sur toute la largeur du texte, sinon il déborderait sur le fond clair.
+        let y = geometry.highestY(from: x - half, to: x + half, width: layout.width) - 15
+        let selectedX = trace.selected.map { geometry.x($0, width: layout.width) } ?? -200
+        if trace.values.indices.contains(index), abs(x - selectedX) > half + 18, y > layout.captionTop + CurveLayout.periodHeight + 10 {
+            Text("Au plus bas \(trace.values[index].wholeEuros)")
+                .font(.footnote.weight(.semibold))
+                .monospacedDigit()
+                .foregroundStyle(tone.text)
+                .lineLimit(1)
+                .minimumScaleFactor(0.7)
+                .frame(width: 2 * half)
+                .position(x: x, y: y)
+        }
+    }
+
+    @ViewBuilder
+    private func extremes(_ geometry: CurveGeometry) -> some View {
         let last = trace.values.count - 1
         let highest = trace.values.indices.max { trace.values[$0] < trace.values[$1] } ?? 0
         let selectedX = trace.selected.map { geometry.point($0, width: layout.width).x } ?? -100
@@ -474,7 +521,7 @@ private struct CurveGeometry {
     private let count: Int
 
     init(trace: CurveTrace, top: CGFloat, bottom: CGFloat) {
-        let samples = CurveSampler.samples(trace.values, softened: trace.isSoftened)
+        let samples = CurveSampler.samples(CurveSampler.capped(trace.values, at: trace.salary), softened: trace.isSoftened)
         var low = samples.min() ?? 0
         var high = samples.max() ?? 0
         if let reference = trace.reference {
@@ -489,6 +536,17 @@ private struct CurveGeometry {
         self.bottom = bottom
         referenceY = trace.reference.map { bottom - CGFloat(height($0)) * (bottom - top) }
         count = trace.values.count
+    }
+
+    func x(_ index: Int, width: CGFloat) -> CGFloat {
+        count > 1 ? CGFloat(index) / CGFloat(count - 1) * width : width / 2
+    }
+
+    /// Sommet de la courbe entre deux positions horizontales.
+    func highestY(from left: CGFloat, to right: CGFloat, width: CGFloat) -> CGFloat {
+        let tallest = stride(from: left, through: right, by: 6)
+            .map { CurveSampler.value(heights, at: Double($0 / max(1, width))) }.max() ?? 0
+        return bottom - CGFloat(tallest) * (bottom - top)
     }
 
     func point(_ index: Int, width: CGFloat) -> CGPoint {
@@ -521,6 +579,18 @@ struct CurveFill: Shape {
             ))
         }
         path.closeSubpath()
+        return path
+    }
+}
+
+/// Traits obliques réguliers.
+private struct CurveHatch: Shape {
+    func path(in rect: CGRect) -> Path {
+        var path = Path()
+        for x in stride(from: rect.minX, through: rect.maxX + rect.height, by: 10) {
+            path.move(to: CGPoint(x: x, y: rect.minY))
+            path.addLine(to: CGPoint(x: x - rect.height, y: rect.maxY))
+        }
         return path
     }
 }

@@ -105,7 +105,7 @@ struct CurveRootView: View {
             }
             .environment(chrome)
             .environment(\.curveTab, CurveTab.settings)
-            .environment(\.curveTone, .settings)
+            .environment(\.curveTone, .month(theme))
         }
         #if DEBUG
         .fullScreenCover(isPresented: .constant(ScreenshotPage.requested != nil)) {
@@ -219,9 +219,9 @@ struct CurveRootView: View {
 
     private func tone(_ tab: Int) -> CurveTone {
         switch tab {
-        case CurveTab.charges: return .charges
+        case CurveTab.charges: return .charges(theme)
         case CurveTab.analysis: return .analysis(theme)
-        case CurveTab.wealth: return .wealth
+        case CurveTab.wealth: return .wealth(theme)
         default: return .month(theme)
         }
     }

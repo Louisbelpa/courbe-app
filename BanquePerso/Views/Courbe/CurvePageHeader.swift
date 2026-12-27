@@ -162,7 +162,8 @@ private struct CurveBarButtonStyle: ButtonStyle {
     }
 }
 
-/// Passe la barre de titre en apparence sombre : bouton retour et champ de recherche foncés, texte blanc.
+/// Passe la barre de titre en apparence sombre : champ de recherche foncé, texte blanc, et retire la bulle de verre
+/// du bouton retour, qui devenait presque fluo sur nos couleurs.
 /// `toolbarColorScheme` ne change que le titre.
 struct CurveBarAppearance: UIViewControllerRepresentable {
     final class Controller: UIViewController {
@@ -177,7 +178,16 @@ struct CurveBarAppearance: UIViewControllerRepresentable {
         }
 
         private func apply() {
-            navigationController?.navigationBar.overrideUserInterfaceStyle = .dark
+            guard let navigationController else { return }
+            navigationController.navigationBar.overrideUserInterfaceStyle = .dark
+            navigationController.navigationBar.tintColor = .white
+            // Le bouton retour appartient à l'écran précédent. Garder celui d'iOS conserve le glissement pour revenir.
+            if #available(iOS 26.0, *), let previous = navigationController.viewControllers.dropLast().last {
+                let back = previous.navigationItem.backBarButtonItem ?? UIBarButtonItem(title: previous.navigationItem.title)
+                back.hidesSharedBackground = true
+                back.tintColor = .white
+                previous.navigationItem.backBarButtonItem = back
+            }
         }
     }
 

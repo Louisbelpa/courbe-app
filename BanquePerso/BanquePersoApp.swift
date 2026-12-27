@@ -866,12 +866,18 @@ struct BanquePersoApp: App {
     @StateObject private var lockManager = AppLockManager()
     @StateObject private var ebCallbackHandler = EnableBankingCallbackHandler()
     @StateObject private var networkMonitor = NetworkMonitor.shared
-    @State private var profilePreferences = ProfilePreferences()
+    /// Déjà celles du profil actif : sinon l'app s'affichait d'abord en vert, puis se reconstruisait avec le bon thème.
+    @State private var profilePreferences: ProfilePreferences = {
+        let preferences = ProfilePreferences()
+        preferences.load(for: ProfileStore.shared.activeProfile.id)
+        return preferences
+    }()
     @State private var appEventBus = AppEventBus.shared
     @Environment(\.scenePhase) private var scenePhase
     @State private var navigationState = NavigationState()
     @State private var hasBeenActiveOnce = false
     @State private var hasGoneToBackground = false
+    @State private var isOpening = CurveDesign.isActive
     // hasLockedOnLaunch est maintenant géré dans AppLockManager (évite la race condition Face ID)
     @State private var shouldReturnToHomeOnNextActive = false
     @State private var onboardingDone: Bool = {
@@ -928,6 +934,12 @@ struct BanquePersoApp: App {
                         .onChange(of: profileManager.activeProfile.id) { _, newId in
                             profilePreferences.load(for: newId)
                         }
+                if isOpening, onboardingDone {
+                    CurveOpening(theme: profilePreferences.currentTheme, isReady: scenePhase == .active && !lockManager.isLocked) {
+                        isOpening = false
+                    }
+                    .zIndex(997)
+                }
                 if lockManager.isLocked {
                     LockScreenView(lockManager: lockManager)
                         .transition(.opacity)

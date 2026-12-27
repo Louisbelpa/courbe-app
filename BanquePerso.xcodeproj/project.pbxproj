@@ -31,6 +31,7 @@
 		C0BBE0000000000000000018 /* BankLabel.swift in Sources */ = {isa = PBXBuildFile; fileRef = C0BBE0000000000000000017 /* BankLabel.swift */; };
 		C0BBE0000000000000000004 /* MonthAnalysis.swift in Sources */ = {isa = PBXBuildFile; fileRef = C0BBE0000000000000000003 /* MonthAnalysis.swift */; };
 		C0BBE0000000000000000006 /* CurveScreen.swift in Sources */ = {isa = PBXBuildFile; fileRef = C0BBE0000000000000000005 /* CurveScreen.swift */; };
+		C0BBE000000000000000A026 /* CurveOpening.swift in Sources */ = {isa = PBXBuildFile; fileRef = C0BBE000000000000000A025 /* CurveOpening.swift */; };
 		C0BBE0000000000000000008 /* CurveRootView.swift in Sources */ = {isa = PBXBuildFile; fileRef = C0BBE0000000000000000007 /* CurveRootView.swift */; };
 		C0BBE000000000000000000A /* CurveMonthView.swift in Sources */ = {isa = PBXBuildFile; fileRef = C0BBE0000000000000000009 /* CurveMonthView.swift */; };
 		C0BBE000000000000000000C /* CurveAnalysisView.swift in Sources */ = {isa = PBXBuildFile; fileRef = C0BBE000000000000000000B /* CurveAnalysisView.swift */; };
@@ -237,6 +238,7 @@
 		C0BBE0000000000000000017 /* BankLabel.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = BankLabel.swift; sourceTree = "<group>"; };
 		C0BBE0000000000000000003 /* MonthAnalysis.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MonthAnalysis.swift; sourceTree = "<group>"; };
 		C0BBE0000000000000000005 /* CurveScreen.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = CurveScreen.swift; sourceTree = "<group>"; };
+		C0BBE000000000000000A025 /* CurveOpening.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = CurveOpening.swift; sourceTree = "<group>"; };
 		C0BBE0000000000000000007 /* CurveRootView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = CurveRootView.swift; sourceTree = "<group>"; };
 		C0BBE0000000000000000009 /* CurveMonthView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = CurveMonthView.swift; sourceTree = "<group>"; };
 		C0BBE000000000000000000B /* CurveAnalysisView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = CurveAnalysisView.swift; sourceTree = "<group>"; };
@@ -420,6 +422,7 @@
 			isa = PBXGroup;
 			children = (
 				C0BBE0000000000000000005 /* CurveScreen.swift */,
+				C0BBE000000000000000A025 /* CurveOpening.swift */,
 				C0BBE0000000000000000007 /* CurveRootView.swift */,
 				C0BBE0000000000000000009 /* CurveMonthView.swift */,
 				C0BBE000000000000000000B /* CurveAnalysisView.swift */,
@@ -947,6 +950,7 @@
 				C0BBE0000000000000000018 /* BankLabel.swift in Sources */,
 				C0BBE0000000000000000004 /* MonthAnalysis.swift in Sources */,
 				C0BBE0000000000000000006 /* CurveScreen.swift in Sources */,
+				C0BBE000000000000000A026 /* CurveOpening.swift in Sources */,
 				C0BBE0000000000000000008 /* CurveRootView.swift in Sources */,
 				C0BBE000000000000000000A /* CurveMonthView.swift in Sources */,
 				C0BBE000000000000000000C /* CurveAnalysisView.swift in Sources */,

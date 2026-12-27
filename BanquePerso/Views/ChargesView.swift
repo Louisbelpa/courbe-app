@@ -1110,18 +1110,16 @@ extension ChargesView {
 
     private var curveContent: some View {
         let days = curveDays
-        let upcoming = chargeItems.filter { !effectivePaidChargeIdsThisPeriod.contains($0.id) }
-            .sorted { (days.days[$0.id] ?? 0, $1.monthlyEquivalent) < (days.days[$1.id] ?? 0, $0.monthlyEquivalent) }
         return CurveScreen(
             tab: CurveTab.charges,
-            tone: .charges,
+            tone: .charges(accentTheme),
             reading: curveReading(days),
             trace: CurveTrace(
                 values: days.remaining,
                 isSoftened: true,
                 selected: chosenDay ?? days.today,
                 today: days.today,
-                marks: Set(upcoming.compactMap { days.days[$0.id] }).sorted(),
+                forecastStart: days.today,
                 axis: curveAxis(days)
             ),
             isMasked: maskAmounts,
@@ -1595,7 +1593,7 @@ private struct ChargeDetailView: View {
     private func curveContent(_ onTogglePaid: @escaping () -> Void) -> some View {
         CurvePage(
             title: BankLabel.pretty(item.listDisplayMerchant),
-            tone: .charges,
+            tone: .charges(accentTheme),
             reading: curveReading,
             values: payments.isEmpty ? [item.amount, item.amount] : payments.reversed().map(\.amount),
             isMasked: maskAmounts
