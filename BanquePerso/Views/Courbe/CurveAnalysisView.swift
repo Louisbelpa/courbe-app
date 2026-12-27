@@ -107,6 +107,7 @@ struct CurveAnalysisView: View {
         }
         .openForScreenshots { if let first = categories.first(where: { $0.name == summarized.first?.categories.first?.name }) { open(first) } }
         .onAppear {
+            DashboardViewModel.loadIfNeeded(for: profile, profileManager: profileManager)
             openRequestedTab()
             #if DEBUG
             // Captures d'écran automatiques : ouvrir directement un onglet.

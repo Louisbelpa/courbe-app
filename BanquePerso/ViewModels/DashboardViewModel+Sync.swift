@@ -1,9 +1,47 @@
 import Foundation
+import SwiftUI
 import SwiftData
 
 // MARK: - Sync & Lifecycle Tasks
 
 extension DashboardViewModel {
+
+    /// Remplissage complet depuis la base du profil, sans réseau.
+    func fillFromDatabase(
+        profile: UserProfile, profileManager: ProfileManager, context: ModelContext,
+        accounts: [Account], categories: [BanquePerso.Category]
+    ) {
+        let defaultsProfileId = profileManager.salaryPeriodSourceProfileId(for: profile)
+        salaryDay = profileManager.effectiveSalaryDay(for: profile)
+        lastSyncDate = UserDefaults.standard.object(forKey: ProfileStore.defaultsKey("lastRefreshDate", profileId: profile.id)) as? Date
+        restoreCachedApiBalance(profileId: profile.id)
+        refreshSalaryDates(
+            context: profileManager.containerFor(profileManager.salaryPeriodDetectionProfile(for: profile)).mainContext,
+            salaryDay: salaryDay,
+            defaultsProfileId: defaultsProfileId
+        )
+        refreshDerivedCaches(accounts: accounts, categories: categories, context: context)
+        if selectedPeriodOffset > maxHistoryOffset { selectedPeriodOffset = maxHistoryOffset }
+        loadPeriodTransactions(context: context, accounts: accounts, categories: categories, defaultsProfileId: defaultsProfileId)
+        initialSyncDone = true
+        withAnimation(AppMotion.easeShort) { dashboardContentVisible = true }
+        saveCurrentSnapshot()
+        updateDisplayBalance()
+    }
+
+    /// Affichage en courbe : on peut changer de profil depuis Analyse ou Patrimoine, sans être passé par Mois.
+    /// Sans ce chargement, leurs soldes resteraient à 0.
+    static func loadIfNeeded(for profile: UserProfile, profileManager: ProfileManager) {
+        let vm = retainedViewModel(forProfileId: profile.id)
+        guard !vm.dashboardContentVisible, !vm.hasAppeared else { return }
+        vm.activeProfileId = profile.id
+        let context = profileManager.containerFor(profile).mainContext
+        vm.fillFromDatabase(
+            profile: profile, profileManager: profileManager, context: context,
+            accounts: (try? context.fetch(FetchDescriptor<Account>(sortBy: [SortDescriptor(\Account.sortOrder)]))) ?? [],
+            categories: (try? context.fetch(FetchDescriptor<BanquePerso.Category>(sortBy: [SortDescriptor(\BanquePerso.Category.sortOrder)]))) ?? []
+        )
+    }
 
     /// - Parameter profileId: ID du profil capturé par l'appelant **avant** tout `await`.
     /// - Parameter force: si `true`, ignore le throttle 5 min (ex. pull-to-refresh).
@@ -60,7 +98,7 @@ extension DashboardViewModel {
         context: ModelContext,
         salaryDetectionContext: ModelContext,
         accounts: [Account],
-        categories: [Category],
+        categories: [BanquePerso.Category],
         profileId: UUID,
         salaryDay: Int,
         defaultsProfileId: UUID
@@ -103,7 +141,7 @@ extension DashboardViewModel {
         context: ModelContext,
         salaryDetectionContext: ModelContext,
         accounts: [Account],
-        categories: [Category],
+        categories: [BanquePerso.Category],
         force: Bool = false,
         profileId: UUID,
         salaryDay: Int,
@@ -199,7 +237,7 @@ extension DashboardViewModel {
             }
 
             let accDescriptor = FetchDescriptor<Account>(sortBy: [SortDescriptor(\Account.sortOrder)])
-            let catDescriptor = FetchDescriptor<Category>(sortBy: [SortDescriptor(\Category.sortOrder)])
+            let catDescriptor = FetchDescriptor<BanquePerso.Category>(sortBy: [SortDescriptor(\BanquePerso.Category.sortOrder)])
             let accounts = (try? context.fetch(accDescriptor)) ?? []
             let categories = (try? context.fetch(catDescriptor)) ?? []
 
@@ -226,7 +264,7 @@ extension DashboardViewModel {
         context: ModelContext,
         salaryDetectionContext: ModelContext,
         accounts: [Account],
-        categories: [Category],
+        categories: [BanquePerso.Category],
         profileId: UUID,
         salaryDay: Int,
         defaultsProfileId: UUID
@@ -337,7 +375,7 @@ extension DashboardViewModel {
         context: ModelContext,
         salaryDetectionContext: ModelContext,
         accounts: [Account],
-        categories: [Category],
+        categories: [BanquePerso.Category],
         salaryDay: Int,
         defaultsProfileId: UUID,
         hadNewTransactions: Bool,

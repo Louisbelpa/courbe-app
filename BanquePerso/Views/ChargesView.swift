@@ -1179,6 +1179,7 @@ extension ChargesView {
     @ViewBuilder
     private func curveList(days: CurveDays, upcoming: [ChargeItem], paid: [ChargeItem]) -> some View {
         let ended = endedChargeItemsCache + endedRefundItemsCache
+        let awaited: Double = pendingRefundsAmount + expectedRefundsAmount
         curveShortcuts
         if chargeItems.isEmpty {
             CurveCard {
@@ -1203,7 +1204,7 @@ extension ChargesView {
         CurveCard {
             CurveCardTitle(
                 text: "Remboursements",
-                trailing: hasRefunds ? "+" + (pendingRefundsAmount + expectedRefundsAmount).wholeEuros : nil,
+                trailing: awaited > 0.5 ? "+" + awaited.wholeEuros : nil,
                 trailingColor: CurvePalette.plus, isMasked: maskAmounts
             )
             if hasHalvedCharges, hasRefunds {

@@ -18,6 +18,7 @@ struct CurveWealthView: View {
     @State private var accountEndings: [String: String] = [:]
     @Environment(\.modelContext) private var modelContext
     @Environment(ProfilePreferences.self) private var prefs
+    @Environment(ProfileManager.self) private var profileManager
 
     private struct Point {
         let date: Date
@@ -90,6 +91,7 @@ struct CurveWealthView: View {
         .sheet(item: $accountToRename) { account in
             NavigationStack { AccountEditView(account: account) }
         }
+        .onAppear { DashboardViewModel.loadIfNeeded(for: profile, profileManager: profileManager) }
         .task {
             accountEndings = EnableBankingService.loadCachedAccounts(profileId: profile.id.uuidString)
                 .reduce(into: [:]) { endings, account in

@@ -59,9 +59,15 @@ private struct CurvePageHeader: ViewModifier {
                 }
             }
             .frame(maxWidth: .infinity, alignment: .leading)
-            .background(tone.pageGradient, ignoresSafeAreaEdges: .top)
+            .background {
+                // Sans montant, l'en-tête est trop court pour un dégradé.
+                ZStack {
+                    tone.fill.ignoresSafeArea(edges: .top)
+                    if reading != nil { tone.pageGradient }
+                }
+            }
             CurveFill(heights: CurveVector(heights), top: -1, bottom: 26)
-                .fill(tone.deep)
+                .fill(reading == nil ? tone.fill : tone.deep)
                 .frame(height: 34)
                 .allowsHitTesting(false)
                 .accessibilityHidden(true)
@@ -150,6 +156,8 @@ private struct CurveBarButtonStyle: ButtonStyle {
             .font(.callout.weight(.semibold))
             .foregroundStyle(.white)
             .lineLimit(1)
+            // La barre propose une largeur minimale : « Annuler » y devenait « … ».
+            .fixedSize()
             .padding(.horizontal, 12)
             .frame(minWidth: 40, minHeight: 40)
             .background(.white.opacity(configuration.isPressed ? 0.3 : 0.16), in: Capsule())

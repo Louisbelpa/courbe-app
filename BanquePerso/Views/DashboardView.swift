@@ -148,32 +148,11 @@ struct DashboardView: View {
 
     /// Remplissage complet depuis SwiftData quand il n’y a pas de snapshot mémoire.
     private func fillDashboardFromDatabaseCold(ctx: ModelContext, prefetchedAccounts: [Account]? = nil, prefetchedCategories: [Category]? = nil) {
-        let accs = prefetchedAccounts ?? freshAccounts(from: ctx)
-        let cats = prefetchedCategories ?? freshCategories(from: ctx)
-        vm.salaryDay = profileManager.effectiveSalaryDay(for: profile)
-        vm.lastSyncDate = UserDefaults.standard.object(forKey: ProfileStore.defaultsKey("lastRefreshDate", profileId: profile.id)) as? Date
-        vm.restoreCachedApiBalance(profileId: profile.id)
-        vm.refreshSalaryDates(
-            context: profileManager.containerFor(profileManager.salaryPeriodDetectionProfile(for: profile)).mainContext,
-            salaryDay: profileManager.effectiveSalaryDay(for: profile),
-            defaultsProfileId: salaryPeriodDefaultsProfileId
+        vm.fillFromDatabase(
+            profile: profile, profileManager: profileManager, context: ctx,
+            accounts: prefetchedAccounts ?? freshAccounts(from: ctx),
+            categories: prefetchedCategories ?? freshCategories(from: ctx)
         )
-        vm.refreshDerivedCaches(accounts: accs, categories: cats, context: ctx)
-        if vm.selectedPeriodOffset > vm.maxHistoryOffset {
-            vm.selectedPeriodOffset = vm.maxHistoryOffset
-        }
-        vm.loadPeriodTransactions(
-            context: ctx,
-            accounts: accs,
-            categories: cats,
-            defaultsProfileId: salaryPeriodDefaultsProfileId
-        )
-        vm.initialSyncDone = true
-        withAnimation(AppMotion.easeShort) {
-            vm.dashboardContentVisible = true
-        }
-        vm.saveCurrentSnapshot()
-        vm.updateDisplayBalance()
     }
 
     /// Après retour sur l’accueil profil « warm » : recalcul solde + EB + auto-sync (découplé du snap du pager horizontal).

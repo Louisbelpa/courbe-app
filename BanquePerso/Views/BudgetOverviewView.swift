@@ -115,8 +115,8 @@ struct BudgetOverviewView: View {
     private var emptyState: some View {
         EmptyStateView(
             icon: "square.grid.2x2",
-            title: "Pas encore de catégories",
-            subtitle: "Crée des catégories pour organiser tes dépenses"
+            title: "Aucun budget",
+            subtitle: "Ajoute un budget à une catégorie depuis Réglages › Organisation & Budget › Catégories"
         )
     }
 }

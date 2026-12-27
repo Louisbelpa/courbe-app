@@ -39,7 +39,7 @@ struct CurveTone: Equatable {
 
     /// - Parameter end: hauteur où le dégradé se termine, de 0 à 1.
     func gradient(to end: CGFloat) -> LinearGradient {
-        LinearGradient(colors: [fill, deep], startPoint: UnitPoint(x: 0.25, y: 0), endPoint: UnitPoint(x: 0.75, y: end))
+        LinearGradient(colors: [fill, deep], startPoint: UnitPoint(x: 0.5 - 0.43 * end, y: 0), endPoint: UnitPoint(x: 0.5 + 0.43 * end, y: end))
     }
 
     /// En-tête d'une page : de haut en bas, pour rejoindre la vague dessinée dessous.
@@ -893,6 +893,9 @@ struct CurveTabs<Value: Hashable>: View {
                 .padding(.horizontal, CurvePalette.cardMargin)
             }
             .scrollIndicators(.hidden)
+            // Onglet choisi ailleurs que par une touche : le montrer en entier.
+            .onAppear { proxy.scrollTo(selection, anchor: .center) }
+            .onChange(of: selection) { _, new in proxy.scrollTo(new, anchor: .center) }
         }
         .padding(.vertical, 4)
         .background(CurvePalette.background)

@@ -36,7 +36,6 @@ struct AccountsSettingsView: View {
         .sheet(isPresented: $showFinary) {
             FinaryView()
         }
-        .appPageHeader()
         .task {
             await refreshConnectionStates()
         }
