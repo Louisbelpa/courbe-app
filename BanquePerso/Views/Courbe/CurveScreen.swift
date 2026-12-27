@@ -35,7 +35,20 @@ struct CurveTone: Equatable {
     static func == (lhs: CurveTone, rhs: CurveTone) -> Bool { lhs.name == rhs.name }
 
     /// Bas du dégradé. Le jaune reste clair : son texte est foncé.
-    var deep: Color { fill.mix(with: .black, by: isDark ? 0.45 : 0.08) }
+    /// En sombre, moins noir qu'en clair : la zone colorée doit se détacher du fond.
+    var deep: Color {
+        let base = UIColor(fill)
+        let isDark = isDark
+        return Color(UIColor { traits in
+            let shade: CGFloat = isDark ? (traits.userInterfaceStyle == .dark ? 0.3 : 0.6) : 0.1
+            var red: CGFloat = 0, green: CGFloat = 0, blue: CGFloat = 0, alpha: CGFloat = 0
+            base.resolvedColor(with: traits).getRed(&red, green: &green, blue: &blue, alpha: &alpha)
+            return UIColor(red: red * (1 - shade), green: green * (1 - shade), blue: blue * (1 - shade), alpha: alpha)
+        })
+    }
+
+    /// Trait de la courbe sur fond noir.
+    var line: Color { fill.mix(with: .white, by: 0.5) }
 
     /// - Parameter end: hauteur où le dégradé se termine, de 0 à 1.
     func gradient(to end: CGFloat) -> LinearGradient {
@@ -367,6 +380,9 @@ private struct CurveStage: View {
     let trace: CurveTrace
     let isMasked: Bool
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @Environment(\.colorScheme) private var colorScheme
+
+    private var isNight: Bool { colorScheme == .dark }
 
     var body: some View {
         let p = scroll.progress
@@ -374,17 +390,27 @@ private struct CurveStage: View {
         ZStack(alignment: .topLeading) {
             let shape = CurveFill(heights: CurveVector(geometry.heights), top: geometry.top, bottom: geometry.bottom)
             Group {
-                // Liseré clair sous la courbe.
-                CurveFill(heights: CurveVector(geometry.heights), top: geometry.top + 10, bottom: geometry.bottom + 10)
-                    .fill(tone.fill.opacity(0.3))
-                    .opacity(1 - p)
+                // Liseré clair sous la courbe ; sur fond noir il se perdrait, un trait le remplace.
+                if !isNight {
+                    CurveFill(heights: CurveVector(geometry.heights), top: geometry.top + 10, bottom: geometry.bottom + 10)
+                        .fill(tone.fill.opacity(0.3))
+                        .opacity(1 - p)
+                }
                 shape.fill(tone.gradient(to: max(0.1, geometry.bottom / max(1, layout.height))))
                 // À droite d'aujourd'hui : ce qui est prévu.
+                // Voile au pied de la courbe seulement : plus haut, il couperait les boutons et le montant.
                 if let today = trace.today {
-                    Rectangle()
-                        .fill(tone.text.opacity(0.07))
+                    LinearGradient(colors: [tone.text.opacity(0), tone.text.opacity(0.12)], startPoint: .top, endPoint: .bottom)
+                        .frame(height: max(0, geometry.bottom - veilTop))
+                        .frame(maxHeight: .infinity, alignment: .top)
+                        .padding(.top, veilTop)
                         .padding(.leading, max(0, geometry.point(today, width: layout.width).x))
                         .clipShape(shape)
+                        .opacity(1 - p)
+                }
+                if isNight {
+                    CurveLine(heights: CurveVector(geometry.heights), top: geometry.top, bottom: geometry.bottom)
+                        .stroke(tone.line, style: StrokeStyle(lineWidth: 3, lineJoin: .round))
                         .opacity(1 - p)
                 }
             }
@@ -402,7 +428,7 @@ private struct CurveStage: View {
             ForEach(trace.marks.filter { $0 != trace.selected }, id: \.self) { index in
                 Circle()
                     .fill(CurvePalette.background)
-                    .stroke(tone.fill, lineWidth: 2)
+                    .stroke(isNight ? tone.line : tone.fill, lineWidth: 2)
                     .frame(width: 9, height: 9)
                     .position(geometry.point(index, width: layout.width))
             }
@@ -410,7 +436,7 @@ private struct CurveStage: View {
 
             if let today = trace.today, today != trace.selected {
                 Circle()
-                    .fill(tone.fill)
+                    .fill(isNight ? tone.line : tone.fill)
                     .stroke(CurvePalette.background, lineWidth: 3)
                     .frame(width: 13, height: 13)
                     .position(geometry.point(today, width: layout.width))
@@ -429,8 +455,8 @@ private struct CurveStage: View {
                     .opacity(max(0, 1 - 2 * p))
                 }
                 Circle()
-                    .fill(tone.fill)
-                    .stroke(CurvePalette.background, lineWidth: 5)
+                    .fill(isNight ? Color.white : tone.fill)
+                    .stroke(isNight ? tone.deep : CurvePalette.background, lineWidth: 5)
                     .frame(width: 22, height: 22)
                     .position(point)
                     .opacity(max(0, 1 - 2 * p))
@@ -444,6 +470,8 @@ private struct CurveStage: View {
         }
         .frame(width: layout.width, height: layout.height, alignment: .topLeading)
     }
+
+    private var veilTop: CGFloat { layout.captionTop + CurveLayout.periodHeight + 6 }
 
     /// Montants du plus haut point et du dernier, sauf s'ils touchent le point choisi.
     @ViewBuilder
@@ -535,6 +563,28 @@ struct CurveFill: Shape {
         }
         path.closeSubpath()
         return path
+    }
+}
+
+/// Le bord seul de `CurveFill`.
+private struct CurveLine: Shape {
+    var heights: CurveVector
+    let top: CGFloat
+    let bottom: CGFloat
+
+    var animatableData: CurveVector {
+        get { heights }
+        set { heights = newValue }
+    }
+
+    func path(in rect: CGRect) -> Path {
+        let count = heights.values.count
+        guard count > 1 else { return Path() }
+        return Path { path in
+            path.addLines(heights.values.enumerated().map { index, height in
+                CGPoint(x: rect.width * CGFloat(index) / CGFloat(count - 1), y: bottom - CGFloat(height) * (bottom - top))
+            })
+        }
     }
 }
 

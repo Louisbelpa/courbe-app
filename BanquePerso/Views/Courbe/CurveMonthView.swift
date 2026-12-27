@@ -468,11 +468,12 @@ struct CurveMonthView<Notices: View>: View {
         .accessibilityAddTraits(.isButton)
     }
 
+    /// Opérations en attente à la banque. Les charges récurrentes restent sur la courbe et dans Charges.
     @ViewBuilder
     private func upcomingCard(_ timeline: BalanceTimeline) -> some View {
         let upcoming = timeline.items
-            .filter { $0.day > timeline.today && $0.kind != .salary && isListed($0) }
-            .sorted { $0.day < $1.day }
+            .filter { $0.kind == .pending }
+            .sorted { ($0.date ?? .distantFuture) < ($1.date ?? .distantFuture) }
         let planned: Double = upcoming.reduce(0) { $0 + $1.amount }
         if !upcoming.isEmpty {
             CurveCard {
@@ -480,7 +481,7 @@ struct CurveMonthView<Notices: View>: View {
                     text: "À venir", trailing: planned.wholeEuros, isMasked: prefs.maskAmounts
                 )
                 ForEach(showsAllUpcoming ? upcoming : Array(upcoming.prefix(Self.shortList))) { item in
-                    row(item, detail: upcomingDetail(item, in: timeline), date: timeline.date(item.day))
+                    row(item, detail: "En attente", date: item.date ?? timeline.date(item.day))
                 }
                 if upcoming.count > Self.shortList {
                     moreButton(showsAllUpcoming ? "Réduire" : "Voir les \(upcoming.count) opérations") {
@@ -556,13 +557,6 @@ struct CurveMonthView<Notices: View>: View {
             )
         }
         .buttonStyle(.plain)
-    }
-
-    private func upcomingDetail(_ item: BalanceTimeline.Item, in timeline: BalanceTimeline) -> String {
-        if item.detail != "Prévu" { return item.detail }
-        if item.kind == .refund { return "Remboursement" }
-        let days = item.day - timeline.today
-        return days == 1 ? "demain" : "dans \(days) jours"
     }
 
     private func category(_ item: BalanceTimeline.Item) -> BanquePerso.Category? {

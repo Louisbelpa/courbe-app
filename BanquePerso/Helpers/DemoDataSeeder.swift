@@ -71,6 +71,12 @@ enum DemoDataSeeder {
         // Quelques mouvements récents pour l'accueil.
         add(8.40, day(0, max(1, today - 1)), "Boulangerie Paul", .expense, category: "Alimentation")
         add(23.90, day(0, today), "Uber", .expense, category: "Transport")
+        // Opérations en attente à la banque.
+        for (amount, name) in [(12.60, "Carrefour"), (54.90, "Decathlon")] {
+            let pending = Transaction(amount: amount, date: now, type: .expense, merchant: name, account: courant)
+            pending.bankTransactionStatus = "PDNG"
+            context.insert(pending)
+        }
 
         _ = context.safeSave(origin: "DemoDataSeeder")
         AppLogger.data.info("Données de démo insérées")

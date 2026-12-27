@@ -56,6 +56,8 @@ struct BalanceTimeline: Equatable, Sendable {
         let kind: Kind
         /// Exclue des totaux, mais l'argent a bien bougé sur le compte.
         var isHidden = false
+        /// Date donnée par la banque, quand `day` a dû être décalé après aujourd'hui.
+        var date: Date?
     }
 
     struct Past: Sendable {
@@ -131,7 +133,7 @@ struct BalanceTimeline: Equatable, Sendable {
             let detail = operation.detail ?? (wanted < firstExpectedDay ? "Attendu le \(CurveDates.short(operation.date ?? now))" : "Prévu")
             items.append(Item(
                 id: operation.id, transactionId: operation.transactionId, day: day,
-                title: operation.title, detail: detail, amount: operation.amount, kind: operation.kind
+                title: operation.title, detail: detail, amount: operation.amount, kind: operation.kind, date: operation.date
             ))
         }
         // Le solde après charges reste la référence : ce que la liste n'explique pas est montré, pas caché.
