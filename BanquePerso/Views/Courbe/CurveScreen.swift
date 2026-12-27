@@ -106,8 +106,10 @@ struct CurveTrace: Equatable {
     var selected: Int?
     /// Point creux : aujourd'hui, quand une autre date est choisie.
     var today: Int?
-    /// À partir d'ici, ce n'est qu'une prévision : hachures de ce côté seulement (sous toute la courbe sinon).
-    var forecastStart: Int?
+    /// Point où l'on revient (aujourd'hui, en général) : plus facile à atteindre au doigt que les autres.
+    var home: Int?
+    /// La courbe va plus loin qu'aujourd'hui.
+    var hasForecast = false
     /// Jour du salaire : il sort par le haut, sinon il aplatit tout le reste du mois.
     var salary: Int?
     /// Point le plus bas à venir, affiché avec son montant.
@@ -193,6 +195,7 @@ struct CurveScreen<Content: View>: View {
     @State private var position = ScrollPosition(edge: .top)
     @State private var owner = UUID()
     @State private var isRefreshing = false
+    @State private var departure: CurveDeparture?
     @ScaledMetric(relativeTo: .largeTitle) private var heroSize: CGFloat = 86
     @Environment(CurveChrome.self) private var chrome
     @Environment(ProfileManager.self) private var profileManager
@@ -212,11 +215,19 @@ struct CurveScreen<Content: View>: View {
             )
             ZStack(alignment: .top) {
                 CurvePalette.background
-                CurveStage(scroll: scroll, layout: layout, tone: tone, trace: trace, isMasked: isMasked)
-                    .onChange(of: trace, initial: true) { prepareOpening(layout) }
+                CurveStage(scroll: scroll, layout: layout, tone: tone, trace: trace, isMasked: isMasked, departure: departure)
+                    .onChange(of: trace, initial: true) {
+                        prepareOpening(layout)
+                        // Les autres onglets restent en mémoire et se mettent à jour aussi.
+                        if chrome.lastCurve?.tab == tab { rememberCurve() }
+                    }
+                    .onChange(of: tone) {
+                        prepareOpening(layout)
+                        if chrome.lastCurve?.tab == tab { rememberCurve() }
+                    }
                     .contentShape(Rectangle())
                     .onTapGesture { touch($0.x, layout: layout) }
-                    .gesture(CurveScrubGesture { scrub($0, layout: layout) })
+                    .gesture(scrubGesture(layout))
                     .accessibilityElement()
                     .accessibilityLabel(reading.label)
                     .accessibilityValue(isMasked && reading.isAmount ? "Montant masqué" : reading.value)
@@ -227,7 +238,8 @@ struct CurveScreen<Content: View>: View {
                 list(layout)
                 CurveHeader(
                     scroll: scroll, layout: layout, tone: tone, reading: reading, isMasked: isMasked,
-                    isBusy: isBusy || isRefreshing, onReset: onReset, resetTitle: resetTitle, periods: periods
+                    isBusy: isBusy || isRefreshing, onReset: onReset, resetTitle: resetTitle, periods: periods,
+                    isArriving: departure != nil
                 )
             }
             .frame(width: layout.width, height: layout.height)
@@ -235,7 +247,10 @@ struct CurveScreen<Content: View>: View {
         }
         .background(CurvePalette.background.ignoresSafeArea())
         .toolbarVisibility(.hidden, for: .navigationBar)
-        .onAppear { chrome.show(tab, owner: owner, tone: tone) }
+        .onAppear {
+            chrome.show(tab, owner: owner, tone: tone)
+            arrive()
+        }
         #if DEBUG
         // Captures d'écran automatiques : montrer la courbe réduite.
         .task {
@@ -250,13 +265,31 @@ struct CurveScreen<Content: View>: View {
         .onChange(of: needsWholeCurve) { _, isNeeded in if isNeeded { reopen() } }
     }
 
+    /// Nouvel onglet : sa courbe et sa couleur partent de celles de l'onglet quitté.
+    private func arrive() {
+        // Même onglet : retour d'une page de détail ou changement de profil.
+        let last = chrome.lastCurve
+        rememberCurve()
+        guard let last, last.tab != tab, !reduceMotion else { return }
+        departure = last
+        Task { @MainActor in
+            // Une image avec l'ancienne courbe, sinon il n'y a rien à animer.
+            try? await Task.sleep(for: .milliseconds(20))
+            withAnimation(AppMotion.curveTab) { departure = nil }
+        }
+    }
+
+    private func rememberCurve() {
+        let geometry = CurveGeometry(trace: trace, top: 0, bottom: 1)
+        chrome.lastCurve = CurveDeparture(tab: tab, heights: geometry.heights, fill: tone.fill)
+    }
+
     /// Donne la courbe de l'accueil à l'ouverture de l'app, qui se termine dessus.
     private func prepareOpening(_ layout: CurveLayout) {
-        guard tab == CurveTab.month, CurveLanding.shared.isNeeded else { return }
-        let geometry = CurveGeometry(trace: trace, top: layout.curveTop(0), bottom: layout.curveBottom(0))
-        CurveLanding.shared.curve = CurveLanding.Curve(
-            heights: geometry.heights, top: geometry.top, bottom: geometry.bottom,
-            fill: tone.fill, isLoaded: trace.values.count > 2
+        guard tab == CurveTab.month else { return }
+        CurveLanding.shared.update(
+            heights: CurveGeometry(trace: trace, top: 0, bottom: 1).heights,
+            layout: layout, scroll: scroll, fill: tone.fill, isLoaded: trace.values.count > 2
         )
     }
 
@@ -268,9 +301,10 @@ struct CurveScreen<Content: View>: View {
                     .frame(height: layout.travel)
                     .contentShape(Rectangle())
                     .onTapGesture { touch($0.x, layout: layout) }
-                    .gesture(CurveScrubGesture { scrub($0, layout: layout) })
+                    .gesture(scrubGesture(layout))
                     .accessibilityHidden(true)
                 VStack(spacing: CurvePalette.cardSpacing) { content() }
+                    .arriving(departure != nil, rise: 14)
                     .padding(.horizontal, CurvePalette.cardMargin)
                     .padding(.top, 10)
                     .padding(.bottom, 24 + layout.safeBottom)
@@ -305,14 +339,29 @@ struct CurveScreen<Content: View>: View {
         if scroll.progress > 0.5 {
             reopen()
         } else {
-            scrub(x, layout: layout)
+            scrub(x, layout: layout, isDragging: false)
         }
     }
 
-    private func scrub(_ x: CGFloat, layout: CurveLayout) {
+    private func scrubGesture(_ layout: CurveLayout) -> CurveScrubGesture {
+        CurveScrubGesture {
+            scrub($0, layout: layout, isDragging: true)
+        } onEnd: { start, end, velocity in
+            // Un geste vif vers aujourd'hui s'y arrête, au lieu de le dépasser.
+            guard let home = trace.home, CurveScrub.stops(
+                on: home, from: start, to: end, velocity: velocity, width: layout.width, count: trace.values.count
+            ) else { return }
+            withAnimation(reduceMotion ? nil : AppMotion.easeShort) { select(home) }
+        }
+    }
+
+    private func scrub(_ x: CGFloat, layout: CurveLayout, isDragging: Bool) {
         guard trace.values.count > 1, layout.width > 0 else { return }
         if scroll.progress > 0.5 { reopen() }
-        select(CurveScrub.index(at: x, width: layout.width, count: trace.values.count, today: trace.today))
+        select(CurveScrub.index(
+            at: x, width: layout.width, count: trace.values.count, home: trace.home,
+            isHeld: isDragging && trace.selected == trace.home
+        ))
     }
 
     private func select(_ index: Int) {
@@ -320,7 +369,7 @@ struct CurveScreen<Content: View>: View {
         let clamped = min(trace.values.count - 1, max(0, index))
         guard clamped != trace.selected else { return }
         // Un cran plus marqué en repassant sur aujourd'hui.
-        if clamped == trace.today { HapticService.lightTap() } else { HapticService.selection() }
+        if clamped == trace.home { HapticService.lightTap() } else { HapticService.selection() }
         onSelect(clamped)
     }
 
@@ -353,6 +402,8 @@ private struct CurveSnap: ScrollTargetBehavior {
 /// Glissement horizontal sur la courbe. Un mouvement vertical est laissé à la liste.
 private struct CurveScrubGesture: UIGestureRecognizerRepresentable {
     let onChange: (CGFloat) -> Void
+    /// Départ, arrivée et vitesse du doigt.
+    let onEnd: (CGFloat, CGFloat, CGFloat) -> Void
 
     final class Coordinator: NSObject, UIGestureRecognizerDelegate {
         func gestureRecognizerShouldBegin(_ recognizer: UIGestureRecognizer) -> Bool {
@@ -376,8 +427,31 @@ private struct CurveScrubGesture: UIGestureRecognizerRepresentable {
     }
 
     func handleUIGestureRecognizerAction(_ recognizer: UIPanGestureRecognizer, context: Context) {
-        guard recognizer.state == .began || recognizer.state == .changed else { return }
-        onChange(context.converter.localLocation.x)
+        let x = context.converter.localLocation.x
+        switch recognizer.state {
+        case .began, .changed:
+            onChange(x)
+        case .ended:
+            onEnd(x - recognizer.translation(in: recognizer.view).x, x, recognizer.velocity(in: recognizer.view).x)
+        default:
+            break
+        }
+    }
+}
+
+// MARK: - Changement d'onglet
+
+/// Courbe et couleur d'un onglet qu'on quitte.
+struct CurveDeparture {
+    let tab: Int
+    let heights: [Double]
+    let fill: Color
+}
+
+private extension View {
+    /// Montants, repères et cartes du nouvel onglet : ils arrivent pendant que la courbe se transforme.
+    func arriving(_ isArriving: Bool, rise: CGFloat = 0) -> some View {
+        opacity(isArriving ? 0 : 1).offset(y: isArriving ? rise : 0)
     }
 }
 
@@ -389,6 +463,8 @@ private struct CurveStage: View {
     let tone: CurveTone
     let trace: CurveTrace
     let isMasked: Bool
+    /// Changement d'onglet : courbe et couleur de l'onglet précédent, le temps d'une image.
+    let departure: CurveDeparture?
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @Environment(\.colorScheme) private var colorScheme
 
@@ -397,69 +473,71 @@ private struct CurveStage: View {
         let geometry = CurveGeometry(trace: trace, top: layout.curveTop(p), bottom: layout.curveBottom(p) + scroll.pull)
         ZStack(alignment: .topLeading) {
             if trace.values.count > 1 {
-                hatching(from: geometry.x(trace.forecastStart ?? 0, width: layout.width), geometry: geometry)
-                    .opacity(1 - p)
+                hatching(geometry).opacity(1 - p)
             }
-            let shape = CurveFill(heights: CurveVector(geometry.heights), top: geometry.top, bottom: geometry.bottom)
+            let shape = CurveFill(heights: CurveVector(departure?.heights ?? geometry.heights), top: geometry.top, bottom: geometry.bottom)
             Group {
-                shape.fill(tone.fill)
+                shape.fill(departure?.fill ?? tone.fill)
             }
             .animation(reduceMotion ? nil : AppMotion.easeMedium, value: trace.values)
 
-            if let y = geometry.referenceY {
-                Path { path in
-                    path.move(to: CGPoint(x: 0, y: y))
-                    path.addLine(to: CGPoint(x: layout.width, y: y))
-                }
-                .stroke(CurvePalette.dim.opacity(0.7), style: StrokeStyle(lineWidth: 1.5, dash: [3, 5]))
-                .opacity(1 - p)
-            }
-
-            if let today = trace.today, today != trace.selected {
-                Circle()
-                    .fill(tone.fill)
-                    .stroke(CurvePalette.background, lineWidth: 3)
-                    .frame(width: 13, height: 13)
-                    .position(geometry.point(today, width: layout.width))
-                    .opacity(1 - p)
-            }
-
-            if let selected = trace.selected, trace.values.indices.contains(selected) {
-                let point = geometry.point(selected, width: layout.width)
-                let threadTop = layout.captionTop + CurveLayout.periodHeight + 6
-                if point.y - 24 > threadTop {
+            ZStack(alignment: .topLeading) {
+                if let y = geometry.referenceY {
                     Path { path in
-                        path.move(to: CGPoint(x: point.x, y: max(threadTop, point.y - 100)))
-                        path.addLine(to: CGPoint(x: point.x, y: point.y - 20))
+                        path.move(to: CGPoint(x: 0, y: y))
+                        path.addLine(to: CGPoint(x: layout.width, y: y))
                     }
-                    .stroke(tone.text.opacity(0.9), style: StrokeStyle(lineWidth: 1.5, dash: [2, 4]))
-                    .opacity(max(0, 1 - 2 * p))
+                    .stroke(CurvePalette.dim.opacity(0.7), style: StrokeStyle(lineWidth: 1.5, dash: [3, 5]))
+                    .opacity(1 - p)
                 }
-                Circle()
-                    .fill(tone.dot)
-                    .stroke(CurvePalette.background, lineWidth: 6)
-                    .frame(width: 26, height: 26)
-                    .position(point)
-                    .opacity(max(0, 1 - 2 * p))
-            }
 
-            Group {
-                if !isMasked { amounts(geometry) }
-                axis(at: layout.curveBottom(p) + scroll.pull + 20)
+                if let today = trace.today, today != trace.selected {
+                    Circle()
+                        .fill(tone.fill)
+                        .stroke(CurvePalette.background, lineWidth: 3)
+                        .frame(width: 13, height: 13)
+                        .position(geometry.point(today, width: layout.width))
+                        .opacity(1 - p)
+                }
+
+                if let selected = trace.selected, trace.values.indices.contains(selected) {
+                    let point = geometry.point(selected, width: layout.width)
+                    let threadTop = layout.captionTop + CurveLayout.periodHeight + 6
+                    if point.y - 24 > threadTop {
+                        Path { path in
+                            path.move(to: CGPoint(x: point.x, y: max(threadTop, point.y - 100)))
+                            path.addLine(to: CGPoint(x: point.x, y: point.y - 20))
+                        }
+                        .stroke(tone.text.opacity(0.9), style: StrokeStyle(lineWidth: 1.5, dash: [2, 4]))
+                        .opacity(max(0, 1 - 2 * p))
+                    }
+                    Circle()
+                        .fill(tone.dot)
+                        .stroke(CurvePalette.background, lineWidth: 6)
+                        .frame(width: 26, height: 26)
+                        .position(point)
+                        .opacity(max(0, 1 - 2 * p))
+                }
+
+                Group {
+                    if !isMasked { amounts(geometry) }
+                    axis(at: layout.curveBottom(p) + scroll.pull + 20)
+                }
+                .opacity(max(0, 1 - 2.5 * p))
             }
-            .opacity(max(0, 1 - 2.5 * p))
+            .arriving(departure != nil)
         }
         .frame(width: layout.width, height: layout.height, alignment: .topLeading)
     }
 
     /// Sous la courbe, de plus en plus légères vers le bas. La couleur du haut, dessinée après, les découpe.
-    private func hatching(from x: CGFloat, geometry: CurveGeometry) -> some View {
+    private func hatching(_ geometry: CurveGeometry) -> some View {
         CurveHatch()
             .stroke(tone.fill.opacity(colorScheme == .dark ? 0.7 : 0.38), lineWidth: 1.8)
-            .frame(width: max(0, layout.width - x), height: max(0, geometry.bottom - geometry.top + 26))
+            .frame(width: layout.width, height: max(0, geometry.bottom - geometry.top + 26))
             .clipped()
             .mask(LinearGradient(colors: [.black, .clear], startPoint: .top, endPoint: .bottom))
-            .offset(x: x, y: geometry.top)
+            .offset(y: geometry.top)
             .accessibilityHidden(true)
     }
 
@@ -468,7 +546,7 @@ private struct CurveStage: View {
     private func amounts(_ geometry: CurveGeometry) -> some View {
         if let lowest = trace.lowest {
             lowestAmount(lowest, geometry)
-        } else if trace.forecastStart == nil {
+        } else if !trace.hasForecast {
             extremes(geometry)
         }
     }
@@ -644,6 +722,7 @@ private struct CurveHeader: View {
     let onReset: (() -> Void)?
     let resetTitle: String
     let periods: CurvePeriods?
+    let isArriving: Bool
     @Environment(ProfilePreferences.self) private var prefs
 
     var body: some View {
@@ -660,6 +739,7 @@ private struct CurveHeader: View {
                 amountRow(width: textWidth)
                 captionRow(width: textWidth)
             }
+            .arriving(isArriving)
             .offset(y: -30 * p)
             .opacity(details)
             .allowsHitTesting(details > 0.5)

@@ -210,7 +210,8 @@ struct CurveMonthView<Notices: View>: View {
             isSoftened: true,
             selected: selected,
             today: timeline.isPast ? nil : timeline.today,
-            forecastStart: hasForecast ? timeline.today : nil,
+            home: timeline.today,
+            hasForecast: hasForecast,
             salary: hasForecast ? timeline.end : nil,
             lowest: hasForecast ? timeline.lowestStretch(in: values) : nil,
             reference: (values.min() ?? 0) < 0 ? 0 : nil,
@@ -397,7 +398,7 @@ struct CurveMonthView<Notices: View>: View {
         }
         if total > 0.01 || refunds > 0.01 {
             HStack {
-                if total > 0.01 { legend(remaining.wholeEuros, "à passer", color: CurvePalette.ink) }
+                if total > 0.01 { legend(remaining.wholeEuros, "à venir", color: CurvePalette.ink) }
                 Spacer(minLength: 8)
                 if refunds > 0.01 { legend("+" + refunds.wholeEuros, "attendus", color: CurvePalette.plus) }
             }
@@ -480,10 +481,10 @@ struct CurveMonthView<Notices: View>: View {
         if !upcoming.isEmpty {
             CurveCard {
                 CurveCardTitle(
-                    text: "À venir", trailing: planned.wholeEuros, isMasked: prefs.maskAmounts
+                    text: "En attente", trailing: planned.wholeEuros, isMasked: prefs.maskAmounts
                 )
                 ForEach(showsAllUpcoming ? upcoming : Array(upcoming.prefix(Self.shortList))) { item in
-                    row(item, detail: "En attente", date: item.date ?? timeline.date(item.day))
+                    row(item, detail: "À la banque", date: item.date ?? timeline.date(item.day))
                 }
                 if upcoming.count > Self.shortList {
                     moreButton(showsAllUpcoming ? "Réduire" : "Voir les \(upcoming.count) opérations") {

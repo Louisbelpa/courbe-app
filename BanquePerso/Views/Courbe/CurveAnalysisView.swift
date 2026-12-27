@@ -220,6 +220,7 @@ struct CurveAnalysisView: View {
             values: values,
             isSoftened: tab != .year,
             selected: tab == .year ? chosenPoint : chosenPoint ?? values.count - 1,
+            home: tab == .year ? nil : values.count - 1,
             reference: (values.min() ?? 0) < 0 ? 0 : nil,
             axis: axis(values.count)
         )

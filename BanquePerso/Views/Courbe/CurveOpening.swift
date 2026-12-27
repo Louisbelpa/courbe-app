@@ -14,26 +14,49 @@ final class CurveLanding {
         let isLoaded: Bool
     }
 
-    /// Seulement pendant l'ouverture.
-    var isNeeded = CurveDesign.isActive
-    var curve: Curve?
+    private var heights: [Double] = []
+    private var layout: CurveLayout?
+    private var fill = Color.clear
+    private var isLoaded = false
+    private weak var scroll: CurveScroll?
+
+    func update(heights: [Double], layout: CurveLayout, scroll: CurveScroll, fill: Color, isLoaded: Bool) {
+        self.heights = heights
+        self.layout = layout
+        self.scroll = scroll
+        self.fill = fill
+        self.isLoaded = isLoaded
+    }
+
+    /// Courbe réduite si l'accueil était défilé (retour dans l'app après un verrouillage).
+    var curve: Curve? {
+        guard let layout else { return nil }
+        let p = scroll?.progress ?? 0
+        return Curve(heights: heights, top: layout.curveTop(p), bottom: layout.curveBottom(p), fill: fill, isLoaded: isLoaded)
+    }
 }
 
 /// Ouverture de l'app : la pièce du logo, déjà remplie, s'étire jusqu'à devenir la courbe de l'accueil.
+/// C'est aussi l'écran de verrouillage : Face ID se lance sur la pièce, qui s'ouvre dès qu'il a reconnu l'utilisateur.
 /// L'écran de lancement d'iOS montre la même pièce au même endroit (`LaunchCoin`), pour qu'elle ne bouge pas entre les deux.
-/// Seulement au vrai démarrage ; attend le déverrouillage s'il y en a un.
 struct CurveOpening: View {
     let theme: AccentTheme
-    /// App au premier plan et déverrouillée.
-    let isReady: Bool
+    @ObservedObject var lockManager: AppLockManager
     let onEnd: () -> Void
 
     @State private var landing: CurveLanding.Curve?
     @State private var progress: CGFloat = 0
-    /// Petit élan : la pièce se resserre avant de s'ouvrir.
+    /// Petit élan : la pièce se resserre avant de s'ouvrir, ou pendant que Face ID cherche.
     @State private var isGathered = false
     @State private var isGone = false
+    /// Déverrouillage en cours ou réussi : ne plus rien faire attendre.
+    @State private var wasLocked = false
+    /// Face ID annulé ou raté : montrer le bouton.
+    @State private var needsButton = false
+    @Environment(\.scenePhase) private var scenePhase
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
+
+    private var isReady: Bool { !lockManager.isLocked && (wasLocked || scenePhase == .active) }
 
     var body: some View {
         ZStack {
@@ -50,22 +73,65 @@ struct CurveOpening: View {
                     .opacity(progress)
             }
             .scaleEffect(isGathered ? 0.88 : 1)
+            .accessibilityHidden(true)
+            if needsButton, lockManager.isLocked { unlockButton }
         }
         .ignoresSafeArea()
         .opacity(isGone ? 0 : 1)
         .allowsHitTesting(!isGone)
-        .accessibilityHidden(true)
+        .accessibilityAddTraits(.isModal)
+        .task(id: lockManager.isLocked) { if lockManager.isLocked { await unlock() } }
         .task(id: isReady) { await play() }
+    }
+
+    private var unlockButton: some View {
+        Button { Task { await unlock() } } label: {
+            Label("Déverrouiller", systemImage: lockManager.biometricSystemImage)
+                .font(.body.weight(.semibold))
+                .foregroundStyle(.white)
+                .padding(.horizontal, 24)
+                .frame(minHeight: 52)
+                .background(.white.opacity(0.16), in: Capsule())
+                .contentShape(Capsule())
+        }
+        .buttonStyle(.plain)
+        .accessibilityHint("Déverrouille l’accès à tes données financières")
+        .frame(maxHeight: .infinity, alignment: .bottom)
+        .padding(.bottom, 90)
+        .transition(.opacity)
     }
 
     private static let cream = Color(hex: "#F7F1E6") ?? .white
     /// Accueil pas encore prêt ou autre écran affiché.
     private static let fallback = CurveLanding.Curve(heights: [0.5, 0.5], top: 260, bottom: 440, fill: .clear, isLoaded: false)
 
+    private func unlock() async {
+        wasLocked = true
+        // Verrouillé de nouveau pendant l'ouverture : tout recouvrir.
+        isGone = false
+        progress = 0
+        landing = nil
+        #if DEBUG
+        // Captures d'écran automatiques : Face ID annulé.
+        if UserDefaults.standard.bool(forKey: "courbeVerrou") { return needsButton = true }
+        #endif
+        withAnimation(AppMotion.easeShort) {
+            needsButton = false
+            isGathered = !reduceMotion
+        }
+        await lockManager.authenticate()
+        guard lockManager.isLocked else { return }
+        withAnimation(AppMotion.easeShort) {
+            needsButton = true
+            isGathered = false
+        }
+    }
+
     private func play() async {
         guard isReady else { return }
-        // Le temps de voir la pièce, et que l'accueil ait ses montants (il continue de charger sinon).
-        guard await pause(180) else { return }
+        // Le temps de voir la pièce ; après Face ID, on l'a déjà vue.
+        if !wasLocked { guard await pause(180) else { return } }
+        // Que l'accueil ait ses montants (il continue de charger sinon).
         for _ in 0..<12 where CurveLanding.shared.curve?.isLoaded != true {
             guard await pause(40) else { return }
         }
@@ -80,17 +146,24 @@ struct CurveOpening: View {
         if step > 0 { progress = step; return }
         #endif
         if !reduceMotion {
-            withAnimation(.easeInOut(duration: 0.26)) { isGathered = true }
-            guard await pause(250) else { return }
+            if !wasLocked {
+                withAnimation(.easeInOut(duration: 0.26)) { isGathered = true }
+                guard await pause(250) else { return }
+            }
+            let duration = wasLocked ? 0.7 : 1
             // L'élan se relâche avant que la page touche les bords, sinon un liseré y resterait visible.
-            withAnimation(.easeInOut(duration: 0.38)) { isGathered = false }
-            withAnimation(.timingCurve(0.6, 0, 0.18, 1, duration: 1)) { progress = 1 }
-            guard await pause(800) else { return }
+            withAnimation(.easeInOut(duration: 0.38 * duration)) { isGathered = false }
+            withAnimation(.timingCurve(0.6, 0, 0.18, 1, duration: duration)) { progress = 1 }
+            guard await pause(Int(800 * duration)) else { return }
+        }
+        // La fenêtre de Face ID se ferme : l'app n'est pas encore au premier plan, donc encore masquée dessous.
+        for _ in 0..<40 where UIApplication.shared.applicationState != .active {
+            guard await pause(25) else { return }
         }
         // Les deux courbes sont l'une sur l'autre : seuls les montants et les cartes semblent apparaître.
-        withAnimation(.easeInOut(duration: 0.45)) { isGone = true }
-        guard await pause(460) else { return }
-        CurveLanding.shared.isNeeded = false
+        let fade = wasLocked ? 0.3 : 0.45
+        withAnimation(.easeInOut(duration: fade)) { isGone = true }
+        guard await pause(Int(fade * 1_000) + 10) else { return }
         onEnd()
     }
 

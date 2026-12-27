@@ -167,16 +167,34 @@ final class CurveDataTests: XCTestCase {
     }
 
     func testTodayIsEasyToReachAndNoDayIsLost() {
-        for today in [0, 1, 4, 15, 29, 30] {
+        for home in [0, 1, 4, 15, 29, 30] {
             let touched = stride(from: 0.0, through: 402, by: 0.5).map {
-                CurveScrub.index(at: $0, width: 402, count: 31, today: today)
+                CurveScrub.index(at: $0, width: 402, count: 31, home: home)
             }
             XCTAssertEqual(Set(touched), Set(0...30), "Tous les jours restent accessibles")
             XCTAssertEqual(touched, touched.sorted(), "Jamais de retour en arrière")
         }
         // Aujourd'hui (4e jour) est à 53,6 points du bord ; un jour en fait 13,4.
-        for x in [36.0, 53, 72] { XCTAssertEqual(CurveScrub.index(at: x, width: 402, count: 31, today: 4), 4) }
-        XCTAssertEqual(CurveScrub.index(at: 65, width: 402, count: 31, today: nil), 5)
+        for x in [29.0, 53, 78] { XCTAssertEqual(CurveScrub.index(at: x, width: 402, count: 31, home: 4), 4) }
+        XCTAssertEqual(CurveScrub.index(at: 65, width: 402, count: 31, home: nil), 5)
+        // Dernier point d'une longue courbe, collé au bord.
+        XCTAssertEqual(CurveScrub.index(at: 380, width: 402, count: 49, home: 48), 48)
+        // Une fois dessus, il retient un peu ; les bords restent accessibles.
+        XCTAssertEqual(CurveScrub.index(at: 88, width: 402, count: 31, home: 4, isHeld: true), 4)
+        XCTAssertNotEqual(CurveScrub.index(at: 88, width: 402, count: 31, home: 4), 4)
+        XCTAssertEqual(CurveScrub.index(at: 0, width: 402, count: 31, home: 4, isHeld: true), 0)
+    }
+
+    func testQuickSwipeStopsOnToday() {
+        func stops(_ start: Double, _ end: Double, _ velocity: Double) -> Bool {
+            CurveScrub.stops(on: 4, from: start, to: end, velocity: velocity, width: 402, count: 31)
+        }
+        XCTAssertTrue(stops(300, 20, -900), "Dépassé dans l'élan")
+        XCTAssertTrue(stops(300, 110, -600), "Presque atteint")
+        XCTAssertFalse(stops(300, 20, -80), "Geste lent : le jour sous le doigt")
+        XCTAssertFalse(stops(300, 220, -400), "Trop loin")
+        XCTAssertFalse(stops(60, 300, 900), "Parti d'aujourd'hui")
+        XCTAssertFalse(stops(200, 380, 900), "Vers l'autre côté")
     }
 
     func testSalaryDoesNotFlattenTheMonth() {

@@ -1119,7 +1119,8 @@ extension ChargesView {
                 isSoftened: true,
                 selected: chosenDay ?? days.today,
                 today: days.today,
-                forecastStart: days.today,
+                home: days.today,
+                hasForecast: true,
                 axis: curveAxis(days)
             ),
             isMasked: maskAmounts,
@@ -1171,13 +1172,13 @@ extension ChargesView {
             let date = CurveDates.long(days.date(chosenDay)).capitalizedFirst
             let due = chargeItems.filter { days.days[$0.id] == chosenDay }.reduce(0) { $0 + $1.monthlyEquivalent }
             return CurveReading(
-                label: chosenDay < days.today ? "\(date), il restait à passer" : "\(date), il restera à passer",
+                label: "\(date), encore à venir",
                 value: days.remaining[chosenDay].wholeEuros,
                 figures: [CurveFigure(label: "Ce jour-là", value: due.wholeEuros)]
             )
         }
         return CurveReading(
-            label: "Charges encore à passer",
+            label: "Charges encore à venir",
             value: (pendingChargesAmount + remainingChargesPerMonth).currencyFormatted,
             caption: "sur \(totalChargesPerMonth.wholeEuros) ce mois-ci"
         )
@@ -1206,7 +1207,7 @@ extension ChargesView {
         }
         if !upcoming.isEmpty || chosenDay != nil {
             CurveCard {
-                CurveCardTitle(text: "À passer", trailing: "\(upcoming.count)")
+                CurveCardTitle(text: "À venir", trailing: "\(upcoming.count)")
                 if upcoming.isEmpty {
                     Text("Plus aucune charge après ce jour")
                         .font(.subheadline)

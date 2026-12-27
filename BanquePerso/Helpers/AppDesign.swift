@@ -38,6 +38,9 @@ enum AppMotion {
     static let chromeBourseSpring: Animation = .spring(response: 0.42, dampingFraction: 0.92)
     static let pillSpring: Animation = .spring(response: 0.44, dampingFraction: 0.86)
 
+    /// Affichage en courbe : la courbe d'un onglet se transforme en celle du suivant.
+    static let curveTab: Animation = .smooth(duration: 0.45)
+
     // MARK: Pastilles d’onglets & données légères
     static let badgeSmooth: Animation = .smooth(duration: 0.28)
 

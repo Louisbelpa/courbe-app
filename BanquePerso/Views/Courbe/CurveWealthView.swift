@@ -67,6 +67,7 @@ struct CurveWealthView: View {
                 values: points.count > 1 ? points.map(\.total) : [points[0].total, points[0].total],
                 isSoftened: true,
                 selected: points.count > 1 ? selected ?? points.count - 1 : 1,
+                home: points.count > 1 ? points.count - 1 : nil,
                 axis: points.count > 1 ? [
                     CurveAxisLabel(index: 0, text: CurveDates.dayShort(points[0].date)),
                     CurveAxisLabel(index: points.count - 1, text: "Aujourd’hui")

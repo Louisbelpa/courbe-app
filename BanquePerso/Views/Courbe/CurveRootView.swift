@@ -33,6 +33,8 @@ final class CurveChrome {
     /// Écrans dont la courbe est à l'écran (pas recouverte par un détail), et leur couleur.
     /// La dernière page ouverte compte ; en la fermant, on retrouve la couleur de celle d'en dessous.
     private var visible: [Int: [(owner: UUID, tone: CurveTone)]] = [:]
+    /// Courbe du dernier onglet affiché : celle du suivant part de là.
+    @ObservationIgnored var lastCurve: CurveDeparture?
 
     func show(_ tab: Int, owner: UUID, tone: CurveTone) {
         var pages = visible[tab] ?? []
@@ -276,7 +278,7 @@ struct CurveTopBar: View {
         HStack(spacing: 6) {
             ForEach(showsEveryProfile ? profileManager.profiles : [profileManager.activeProfile]) { profile in
                 if profile.id == profileManager.activeProfile.id {
-                    profileMenu
+                    activeProfile
                 } else {
                     Button {
                         HapticService.selection()
@@ -292,6 +294,34 @@ struct CurveTopBar: View {
             }
         }
         .fixedSize()
+    }
+
+    /// Rien d'autre à proposer que les réglages : on les ouvre d'une touche, sans menu.
+    @ViewBuilder
+    private var activeProfile: some View {
+        if showsEveryProfile, !profileManager.activeProfile.showFinanceAssistant {
+            Button {
+                HapticService.selection()
+                navigationState.navigateToSettings()
+            } label: {
+                profileLabel(icon: "gearshape.fill")
+            }
+            .accessibilityLabel("Profil \(profileManager.activeProfile.name) : réglages\(chrome.hasSettingsAlert ? ", à vérifier" : "")")
+        } else {
+            profileMenu
+        }
+    }
+
+    private func profileLabel(icon: String) -> some View {
+        HStack(spacing: 6) {
+            Text(shortName(profileManager.activeProfile.name))
+            Image(systemName: icon).font(.caption.weight(.bold)).opacity(0.85)
+            if chrome.hasSettingsAlert {
+                Circle().fill(CurvePalette.warning).frame(width: 8, height: 8)
+            }
+        }
+        .padding(.horizontal, 14)
+        .modifier(CurvePill())
     }
 
     private var profileMenu: some View {
@@ -319,15 +349,7 @@ struct CurveTopBar: View {
                 Label(chrome.hasSettingsAlert ? "Réglages (à vérifier)" : "Réglages", systemImage: "gearshape")
             }
         } label: {
-            HStack(spacing: 6) {
-                Text(shortName(profileManager.activeProfile.name))
-                Image(systemName: "chevron.down").font(.caption2.weight(.bold))
-                if chrome.hasSettingsAlert {
-                    Circle().fill(CurvePalette.warning).frame(width: 8, height: 8)
-                }
-            }
-            .padding(.horizontal, 14)
-            .modifier(CurvePill())
+            profileLabel(icon: "chevron.down")
         }
         .accessibilityLabel("Profil \(profileManager.activeProfile.name) : assistant et réglages")
     }

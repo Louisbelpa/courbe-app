@@ -55,23 +55,41 @@ enum CurveSampler {
 
 enum CurveScrub {
     /// Demi-largeur de la zone d'aujourd'hui, en points : un jour seul est trop étroit pour y revenir au doigt.
-    private static let todayReach = 20.0
+    private static let homeReach = 26.0
+    /// En plus, une fois dessus : il faut bouger franchement pour le quitter.
+    private static let homeHold = 12.0
+    /// Vitesse d'un geste vif, en points par seconde.
+    private static let flick = 250.0
 
-    /// Aujourd'hui « accroche » le doigt ; les autres jours se partagent la place restante et restent tous accessibles.
-    static func index(at x: Double, width: Double, count: Int, today: Int?) -> Int {
+    /// Aujourd'hui (`home`) « accroche » le doigt ; les autres jours se partagent la place restante et restent tous accessibles.
+    /// - Parameter isHeld: le doigt glisse et se trouve déjà sur aujourd'hui.
+    static func index(at x: Double, width: Double, count: Int, home: Int?, isHeld: Bool = false) -> Int {
         guard count > 1, width > 0 else { return 0 }
         let last = Double(count - 1), step = width / last
         let x = min(width, max(0, x))
-        guard let today, (0..<count).contains(today) else { return Int((x / step).rounded()) }
-        let center = Double(today) * step
-        let left = center - min(max(step, 2 * todayReach) / 2, center / 2)
-        let right = center + min(max(step, 2 * todayReach) / 2, (width - center) / 2)
-        if x < left { return min(today - 1, Int((x / left * (Double(today) - 0.5)).rounded())) }
+        guard let home, (0..<count).contains(home) else { return Int((x / step).rounded()) }
+        let center = Double(home) * step
+        let reach = max(step / 2, homeReach)
+        // Jamais plus de la moitié de la place d'un côté : il en faut pour les autres jours.
+        let left = center - min(reach, center / 2)
+        let right = center + min(reach, (width - center) / 2)
+        if isHeld, x > min(left, max(left - homeHold, 6)), x < max(right, min(right + homeHold, width - 6)) { return home }
+        if x < left { return min(home - 1, Int((x / left * (Double(home) - 0.5)).rounded())) }
         if x > right {
-            let rest = last - Double(today) - 0.5
-            return max(today + 1, Int((last - (width - x) / (width - right) * rest).rounded()))
+            let rest = last - Double(home) - 0.5
+            return max(home + 1, Int((last - (width - x) / (width - right) * rest).rounded()))
         }
-        return today
+        return home
+    }
+
+    /// Un geste vif parti d'ailleurs et qui atteint ou dépasse aujourd'hui s'y arrête.
+    static func stops(on home: Int, from start: Double, to end: Double, velocity: Double, width: Double, count: Int) -> Bool {
+        guard count > 1, abs(velocity) > flick else { return false }
+        let center = Double(home) * width / Double(count - 1)
+        guard abs(start - center) > homeReach, (center - start) * velocity > 0 else { return false }
+        // Là où le doigt serait allé sur sa lancée.
+        let landing = end + velocity * 0.1
+        return velocity > 0 ? landing > center - homeReach : landing < center + homeReach
     }
 }
 

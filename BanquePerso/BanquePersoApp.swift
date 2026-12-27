@@ -878,6 +878,7 @@ struct BanquePersoApp: App {
     @State private var hasBeenActiveOnce = false
     @State private var hasGoneToBackground = false
     @State private var isOpening = CurveDesign.isActive
+    private var showsOpening: Bool { CurveDesign.isActive && onboardingDone && (isOpening || lockManager.isLocked) }
     // hasLockedOnLaunch est maintenant géré dans AppLockManager (évite la race condition Face ID)
     @State private var shouldReturnToHomeOnNextActive = false
     @State private var onboardingDone: Bool = {
@@ -934,18 +935,20 @@ struct BanquePersoApp: App {
                         .onChange(of: profileManager.activeProfile.id) { _, newId in
                             profilePreferences.load(for: newId)
                         }
-                if isOpening, onboardingDone {
-                    CurveOpening(theme: profilePreferences.currentTheme, isReady: scenePhase == .active && !lockManager.isLocked) {
+                // Affichage en courbe : l'ouverture sert aussi d'écran de verrouillage.
+                if showsOpening {
+                    CurveOpening(theme: profilePreferences.currentTheme, lockManager: lockManager) {
                         isOpening = false
                     }
-                    .zIndex(997)
-                }
-                if lockManager.isLocked {
+                    // Cache tout de suite les comptes, sans fondu.
+                    .transition(.identity)
+                    .zIndex(999)
+                } else if lockManager.isLocked {
                     LockScreenView(lockManager: lockManager)
                         .transition(.opacity)
                         .zIndex(999)
                 }
-                if hasBeenActiveOnce && hasGoneToBackground {
+                if hasBeenActiveOnce && hasGoneToBackground && !showsOpening {
                     AppPrivacyOverlay()
                         .ignoresSafeArea()
                         .zIndex(998)
@@ -978,6 +981,10 @@ struct BanquePersoApp: App {
                 .environment(profilePreferences)
                 .environment(navigationState)
                 .environment(\.locale, Locale(identifier: "fr_FR"))
+            }
+            // Verrouillé au retour dans l'app : même ouverture après Face ID.
+            .onChange(of: lockManager.isLocked) { _, isLocked in
+                if isLocked, CurveDesign.isActive { isOpening = true }
             }
             .onChange(of: scenePhase) { _, phase in
                 if phase == .active {
@@ -1029,6 +1036,10 @@ private struct AppPrivacyOverlay: View {
         let iconName = theme == .foret ? "AppIconDisplay" : "AppIcon-\(theme.rawValue)"
         ZStack {
             theme.accentFill.ignoresSafeArea()
+            if CurveDesign.isActive {
+                // La même pièce que l'ouverture et l'écran de verrouillage, qui suivent souvent.
+                Image("LaunchCoin")
+            } else {
             Group {
                 if let uiImage = UIImage(named: iconName) {
                     Image(uiImage: uiImage)
@@ -1043,6 +1054,7 @@ private struct AppPrivacyOverlay: View {
             }
             .frame(width: 120, height: 120)
             .clipShape(RoundedRectangle(cornerRadius: AppDesign.cardCornerRadius))
+            }
         }
     }
 }

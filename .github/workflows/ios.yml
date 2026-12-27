@@ -96,6 +96,8 @@ jobs:
           shot 0-demarrage || true
           xcrun simctl ui "$SIM_ID" appearance light
           shot 1-ouverture -courbeOuverture YES
+          shot 1-verrou -appLockEnabled YES -courbeVerrou YES
+          shot 1-deverrouille -appLockEnabled YES
           shot 1-ouverture-milieu -courbeOuvertureEtape 0.4
           shot 1-ouverture-fin -courbeOuvertureEtape 1
           shot 1-mois
