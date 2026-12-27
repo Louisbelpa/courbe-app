@@ -106,7 +106,7 @@ struct CurveTrace: Equatable {
     var selected: Int?
     /// Point creux : aujourd'hui, quand une autre date est choisie.
     var today: Int?
-    /// À partir d'ici, ce n'est qu'une prévision : hachures sous la courbe.
+    /// À partir d'ici, ce n'est qu'une prévision : hachures de ce côté seulement (sous toute la courbe sinon).
     var forecastStart: Int?
     /// Jour du salaire : il sort par le haut, sinon il aplatit tout le reste du mois.
     var salary: Int?
@@ -213,6 +213,7 @@ struct CurveScreen<Content: View>: View {
             ZStack(alignment: .top) {
                 CurvePalette.background
                 CurveStage(scroll: scroll, layout: layout, tone: tone, trace: trace, isMasked: isMasked)
+                    .onChange(of: trace, initial: true) { prepareOpening(layout) }
                     .contentShape(Rectangle())
                     .onTapGesture { touch($0.x, layout: layout) }
                     .gesture(CurveScrubGesture { scrub($0, layout: layout) })
@@ -247,6 +248,16 @@ struct CurveScreen<Content: View>: View {
         .onDisappear { chrome.hide(tab, owner: owner) }
         .onChange(of: tone) { _, new in chrome.show(tab, owner: owner, tone: new) }
         .onChange(of: needsWholeCurve) { _, isNeeded in if isNeeded { reopen() } }
+    }
+
+    /// Donne la courbe de l'accueil à l'ouverture de l'app, qui se termine dessus.
+    private func prepareOpening(_ layout: CurveLayout) {
+        guard tab == CurveTab.month, CurveLanding.shared.isNeeded else { return }
+        let geometry = CurveGeometry(trace: trace, top: layout.curveTop(0), bottom: layout.curveBottom(0))
+        CurveLanding.shared.curve = CurveLanding.Curve(
+            heights: geometry.heights, top: geometry.top, bottom: geometry.bottom,
+            fill: tone.fill, isLoaded: trace.values.count > 2
+        )
     }
 
     private func list(_ layout: CurveLayout) -> some View {
@@ -301,14 +312,15 @@ struct CurveScreen<Content: View>: View {
     private func scrub(_ x: CGFloat, layout: CurveLayout) {
         guard trace.values.count > 1, layout.width > 0 else { return }
         if scroll.progress > 0.5 { reopen() }
-        select(Int((x / layout.width * CGFloat(trace.values.count - 1)).rounded()))
+        select(CurveScrub.index(at: x, width: layout.width, count: trace.values.count, today: trace.today))
     }
 
     private func select(_ index: Int) {
         guard !trace.values.isEmpty else { return }
         let clamped = min(trace.values.count - 1, max(0, index))
         guard clamped != trace.selected else { return }
-        HapticService.selection()
+        // Un cran plus marqué en repassant sur aujourd'hui.
+        if clamped == trace.today { HapticService.lightTap() } else { HapticService.selection() }
         onSelect(clamped)
     }
 
@@ -384,8 +396,8 @@ private struct CurveStage: View {
         let p = scroll.progress
         let geometry = CurveGeometry(trace: trace, top: layout.curveTop(p), bottom: layout.curveBottom(p) + scroll.pull)
         ZStack(alignment: .topLeading) {
-            if let start = trace.forecastStart, trace.values.count > 1 {
-                hatching(from: geometry.x(start, width: layout.width), geometry: geometry)
+            if trace.values.count > 1 {
+                hatching(from: geometry.x(trace.forecastStart ?? 0, width: layout.width), geometry: geometry)
                     .opacity(1 - p)
             }
             let shape = CurveFill(heights: CurveVector(geometry.heights), top: geometry.top, bottom: geometry.bottom)
@@ -486,14 +498,16 @@ private struct CurveStage: View {
         let highest = trace.values.indices.max { trace.values[$0] < trace.values[$1] } ?? 0
         let selectedX = trace.selected.map { geometry.point($0, width: layout.width).x } ?? -100
         ForEach(highest == last ? [last] : [highest, last], id: \.self) { index in
-            let point = geometry.point(index, width: layout.width)
-            if trace.values.indices.contains(index), abs(point.x - selectedX) > 60 {
+            let x = min(layout.width - 46, max(46, geometry.x(index, width: layout.width)))
+            // Même montant que le grand chiffre : inutile de le répéter.
+            let isRepeated = trace.selected.map { trace.values.indices.contains($0) && trace.values[$0] == trace.values[index] } ?? false
+            if trace.values.indices.contains(index), !isRepeated, abs(x - selectedX) > 60 {
                 Text(trace.values[index].wholeEuros)
                     .font(.footnote.weight(.semibold))
                     .monospacedDigit()
                     .foregroundStyle(tone.text.opacity(0.9))
                     .fixedSize()
-                    .position(x: min(layout.width - 46, max(46, point.x)), y: point.y - 16)
+                    .position(x: x, y: geometry.highestY(from: x - 30, to: x + 30, width: layout.width) - 14)
             }
         }
     }

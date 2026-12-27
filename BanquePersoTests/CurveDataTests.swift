@@ -166,6 +166,19 @@ final class CurveDataTests: XCTestCase {
         XCTAssertEqual(BankLabel.pretty("(FACTURE: 939384)"), "Facture: 939384")
     }
 
+    func testTodayIsEasyToReachAndNoDayIsLost() {
+        for today in [0, 1, 4, 15, 29, 30] {
+            let touched = stride(from: 0.0, through: 402, by: 0.5).map {
+                CurveScrub.index(at: $0, width: 402, count: 31, today: today)
+            }
+            XCTAssertEqual(Set(touched), Set(0...30), "Tous les jours restent accessibles")
+            XCTAssertEqual(touched, touched.sorted(), "Jamais de retour en arrière")
+        }
+        // Aujourd'hui (4e jour) est à 53,6 points du bord ; un jour en fait 13,4.
+        for x in [36.0, 53, 72] { XCTAssertEqual(CurveScrub.index(at: x, width: 402, count: 31, today: 4), 4) }
+        XCTAssertEqual(CurveScrub.index(at: 65, width: 402, count: 31, today: nil), 5)
+    }
+
     func testSalaryDoesNotFlattenTheMonth() {
         XCTAssertEqual(CurveSampler.capped([800, 500, 300, 2_300], at: 3), [800, 500, 300, 860])
         // Rien à limiter : pas de salaire, ou un salaire qui ne dépasse pas le reste.

@@ -96,6 +96,8 @@ jobs:
           shot 0-demarrage || true
           xcrun simctl ui "$SIM_ID" appearance light
           shot 1-ouverture -courbeOuverture YES
+          shot 1-ouverture-milieu -courbeOuvertureEtape 0.4
+          shot 1-ouverture-fin -courbeOuvertureEtape 1
           shot 1-mois
           shot 1-mois-reduit -courbeDefilement 700
           shot 1-mois-precedent -courbeMois 1
@@ -124,9 +126,9 @@ jobs:
           shot 7-classique -curveDesign NO
           xcrun simctl ui "$SIM_ID" appearance light
           for theme in minuit bordeaux; do
-            shot 1-mois-$theme -selectedAccentTheme $theme
-            shot 2-charges-$theme -selectedAccentTheme $theme -courbeEcran 5
-            shot 4-patrimoine-$theme -selectedAccentTheme $theme -courbeEcran 2
+            shot 1-mois-$theme -courbeTheme $theme
+            shot 2-charges-$theme -courbeTheme $theme -courbeEcran 5
+            shot 4-patrimoine-$theme -courbeTheme $theme -courbeEcran 2
           done
 
       - uses: actions/upload-artifact@v4

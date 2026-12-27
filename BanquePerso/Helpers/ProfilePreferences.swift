@@ -107,6 +107,10 @@ final class ProfilePreferences {
     /// Utilisé pour l’accueil multi-profils : chaque page garde sa palette pendant un swipe.
     static func readAccentTheme(for profileId: UUID) -> AccentTheme {
         let ud = UserDefaults.standard
+        #if DEBUG
+        // Captures d'écran automatiques : essayer un thème sans toucher à celui du profil.
+        if let forced = ud.string(forKey: "courbeTheme") { return AccentTheme.resolve(forced) }
+        #endif
         let raw: String
         if ud.object(forKey: Keys.theme(profileId)) != nil {
             raw = ud.string(forKey: Keys.theme(profileId)) ?? AccentTheme.foret.rawValue

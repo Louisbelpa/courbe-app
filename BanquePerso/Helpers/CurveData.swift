@@ -51,6 +51,30 @@ enum CurveSampler {
     }
 }
 
+// MARK: - Jour sous le doigt
+
+enum CurveScrub {
+    /// Demi-largeur de la zone d'aujourd'hui, en points : un jour seul est trop étroit pour y revenir au doigt.
+    private static let todayReach = 20.0
+
+    /// Aujourd'hui « accroche » le doigt ; les autres jours se partagent la place restante et restent tous accessibles.
+    static func index(at x: Double, width: Double, count: Int, today: Int?) -> Int {
+        guard count > 1, width > 0 else { return 0 }
+        let last = Double(count - 1), step = width / last
+        let x = min(width, max(0, x))
+        guard let today, (0..<count).contains(today) else { return Int((x / step).rounded()) }
+        let center = Double(today) * step
+        let left = center - min(max(step, 2 * todayReach) / 2, center / 2)
+        let right = center + min(max(step, 2 * todayReach) / 2, (width - center) / 2)
+        if x < left { return min(today - 1, Int((x / left * (Double(today) - 0.5)).rounded())) }
+        if x > right {
+            let rest = last - Double(today) - 0.5
+            return max(today + 1, Int((last - (width - x) / (width - right) * rest).rounded()))
+        }
+        return today
+    }
+}
+
 // MARK: - Solde jour par jour
 
 /// Solde de chaque jour, du début de la période au prochain salaire : opérations passées à gauche d'aujourd'hui, prévues à droite.

@@ -151,7 +151,9 @@
 	<key>UILaunchScreen</key>
 	<dict>
 		<key>UIColorName</key>
-		<string></string>
+		<string>LaunchBackground</string>
+		<key>UIImageName</key>
+		<string>LaunchCoin</string>
 	</dict>
 	<key>UISupportedInterfaceOrientations</key>
 	<array>
