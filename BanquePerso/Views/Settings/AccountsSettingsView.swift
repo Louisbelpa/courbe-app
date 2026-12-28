@@ -110,8 +110,10 @@ struct AccountsSettingsView: View {
             Task {
                 profileManager.syncState = .syncing(progress: 0.0, message: "Démarrage de la synchronisation complète...")
                 
+                let profileId = profileManager.activeProfile.id.uuidString
                 let result = await EnableBankingService.syncAccountsAndTransactions(
                     modelContext: modelContext,
+                    profileId: profileId,
                     forceHistory: true,
                     onProgress: { msg, val in
                         Task { @MainActor in

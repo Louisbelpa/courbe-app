@@ -850,15 +850,6 @@ struct ChartsView: View {
         .clipShape(RoundedRectangle(cornerRadius: AppDesign.mediumCornerRadius))
     }
 
-    private struct IndicatorTileData: Identifiable {
-        var id: String { title }
-        let icon: String
-        let title: String
-        let value: String
-        let color: Color
-        let subtitle: String?
-    }
-
     private func indicatorTile(icon: String, title: String, value: String, color: Color, subtitle: String? = nil) -> some View {
         VStack(alignment: .leading, spacing: 5) {
             HStack(spacing: 5) {

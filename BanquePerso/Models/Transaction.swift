@@ -269,11 +269,14 @@ final class Transaction: Identifiable {
 
     /// True s’il s’agit d’un retrait d’épargne vers le compte courant (retrait manuel ou virement
     /// depuis le livret dont le libellé contient le nom du titulaire configuré dans les réglages).
-    var isSavingsWithdrawal: Bool {
+    var isSavingsWithdrawal: Bool { isSavingsWithdrawal(profileId: nil) }
+
+    /// - Parameter profileId: profil des opérations (nil : profil affiché).
+    func isSavingsWithdrawal(profileId: UUID?) -> Bool {
         guard type == .income && !isHidden else { return false }
         if debitedFromManualAccountId != nil { return true }
         let text = "\(merchant) \(note)".lowercased().folding(options: .diacriticInsensitive, locale: .current)
-        return SavingsOwnerStore.isOwnerIncomingTransfer(text: text)
+        return SavingsOwnerStore.isOwnerIncomingTransfer(text: text, profileId: profileId)
     }
 
     /// Remboursement récurrent (ex. mutuelle, participation employeur) : revenu « Remboursement » marqué récurrent.
@@ -388,7 +391,8 @@ final class Transaction: Identifiable {
 
     /// Détecte si un libellé correspond à un virement VERS un livret d'épargne (LDD, Livret A, etc.).
     /// Utilisé pour l'appairage automatique entre compte courant et livret manuel.
-    static func isTransferToLivret(text: String) -> Bool {
+    /// - Parameter profileId: profil des opérations, pour le nom du titulaire (nil : profil affiché).
+    static func isTransferToLivret(text: String, profileId: UUID? = nil) -> Bool {
         let t = LabelNormalizer.foldAndLower(text)
         return t.contains("livret")
             || t.contains("ldd")
@@ -398,11 +402,15 @@ final class Transaction: Identifiable {
             // Nouveaux patterns CIC détectés
             || t.contains("contrat personnel ajustable")
             // Virement entrant depuis le livret du titulaire (nom configurable dans les réglages)
-            || SavingsOwnerStore.isOwnerIncomingTransfer(text: text)
+            || SavingsOwnerStore.isOwnerIncomingTransfer(text: text, profileId: profileId)
+    }
+
+    static func isLivretTransfer(text: String, profileId: UUID? = nil) -> Bool {
+        isTransferToLivret(text: text, profileId: profileId) || isTransferFromLivret(text: text, profileId: profileId)
     }
 
     /// Détecte si un libellé correspond à un virement DEPUIS un livret d'épargne (retrait vers compte courant).
-    static func isTransferFromLivret(text: String) -> Bool {
+    static func isTransferFromLivret(text: String, profileId: UUID? = nil) -> Bool {
         let t = LabelNormalizer.foldAndLower(text)
         return t.contains("livret")
             || t.contains("ldd")
@@ -412,6 +420,6 @@ final class Transaction: Identifiable {
             // Nouveaux patterns CIC détectés
             || t.contains("contrat personnel ajustable")
             // Virement entrant depuis le livret du titulaire (nom configurable dans les réglages)
-            || SavingsOwnerStore.isOwnerIncomingTransfer(text: text)
+            || SavingsOwnerStore.isOwnerIncomingTransfer(text: text, profileId: profileId)
     }
 }

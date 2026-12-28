@@ -395,17 +395,6 @@ struct GlobalSearchView: View {
     // MARK: - Suggestions Logic
 
 
-    private func loadTransactionsForPeriod(from start: Date, to end: Date) {
-        let txs = QueryOptimization.fetchTransactions(
-            context: modelContext, from: start, to: end, limit: 200
-        )
-        cachedTransactions = Array(txs.prefix(100))
-        cachedAccounts = []
-        cachedCategories = []
-        cachedFinaryAccounts = []
-        activeFilter = .all
-    }
-
     // MARK: - Debounce + Search
 
     private func setupDebounce() {

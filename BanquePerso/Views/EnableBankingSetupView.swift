@@ -193,7 +193,7 @@ struct EnableBankingSetupView: View {
                     Section {
                         if hasSession {
                             Button("Déconnecter la banque") {
-                                EnableBankingService.disconnect()
+                                EnableBankingService.disconnect(profileId: profileManager.activeProfile.id.uuidString)
                                 successMessage = "Session supprimée."
                                 Task { await refreshKeychainState() }
                             }
@@ -281,7 +281,7 @@ struct EnableBankingSetupView: View {
                 return decoded
             }()
             return (appId, privateKey, hasSession, isConfigured, cachedAccounts,
-                    EnableBankingService.daysUntilSessionExpiry,
+                    EnableBankingService.daysUntilSessionExpiry(profileId: pid),
                     EnableBankingService.sessionValidUntil(profileId: pid))
         }.value
 
@@ -422,7 +422,7 @@ struct EnableBankingSetupView: View {
         isLoadingBanks = true
         defer { isLoadingBanks = false }
 
-        let result = await EnableBankingService.fetchAvailableBanks()
+        let result = await EnableBankingService.fetchAvailableBanks(profileId: profileManager.activeProfile.id.uuidString)
         switch result {
         case .success(let banks):
             availableBanks = banks
@@ -456,7 +456,9 @@ struct EnableBankingSetupView: View {
         let bankName = selectedBank?.name ?? "CIC"
         let bankCountry = selectedBank?.country ?? "FR"
 
-        let result = await EnableBankingService.startAuthorization(bankName: bankName, bankCountry: bankCountry)
+        let result = await EnableBankingService.startAuthorization(
+            bankName: bankName, bankCountry: bankCountry, profileId: profileManager.activeProfile.id.uuidString
+        )
         switch result {
         case .success(let url):
             await MainActor.run {

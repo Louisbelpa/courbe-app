@@ -500,10 +500,6 @@ final class DashboardViewModel {
         }
     }
 
-    func upcomingLabelKey(for transaction: Transaction) -> String {
-        Self.normalizedLabelKey(for: transaction.listDisplayTitle)
-    }
-
     /// Session bancaire de **ce** profil (toutes les pages d'accueil vivent en même temps : ne pas lire le profil actif).
     private var hasBankSession: Bool {
         guard let pid = activeProfileId else { return services.banking.hasSession }
@@ -623,12 +619,12 @@ final class DashboardViewModel {
         let dataChanged = hadNewTransactions || signature != lastRecurringSignature
 
         if dataChanged {
-            services.banking.syncManualLivretCredits(modelContext: context)
+            services.banking.syncManualLivretCredits(modelContext: context, profileId: activeProfileId)
         }
 
         var bal: [UUID: Double] = [:]
         for acc in derived.savingsAccounts where (acc.finaryAccountId ?? "").isEmpty && acc.isSavings {
-            bal[acc.id] = services.banking.computedBalanceForManualLivret(account: acc, modelContext: context)
+            bal[acc.id] = services.banking.computedBalanceForManualLivret(account: acc, modelContext: context, profileId: activeProfileId)
         }
         manualLivretBalances = bal
         updateDashboardTotalsCache()
@@ -864,7 +860,8 @@ final class DashboardViewModel {
         DashboardTotalsEngine.compute(
             periodTransactions: periodTransactions,
             periodStart: periodStart,
-            periodEnd: periodEnd
+            periodEnd: periodEnd,
+            profileId: activeProfileId
         )
     }
 

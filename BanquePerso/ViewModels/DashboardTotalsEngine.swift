@@ -55,7 +55,8 @@ enum DashboardTotalsEngine {
     static func compute(
         periodTransactions: [Transaction],
         periodStart: Date,
-        periodEnd: Date
+        periodEnd: Date,
+        profileId: UUID? = nil
     ) -> DashboardTotals {
         let tomorrow = Calendar.current.date(byAdding: .day, value: 1, to: Calendar.current.startOfDay(for: Date())) ?? Date()
         let passed = periodTransactions.filter { $0.date < tomorrow && !$0.isPendingBankBooking }
@@ -82,7 +83,7 @@ enum DashboardTotalsEngine {
         }
 
         var retraitsLivret: Double = 0
-        for tx in periodTransactions where tx.isSavingsWithdrawal {
+        for tx in periodTransactions where tx.isSavingsWithdrawal(profileId: profileId) {
             retraitsLivret += tx.amount
         }
 

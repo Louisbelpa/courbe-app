@@ -13,14 +13,6 @@ enum SavingsOwnerStore {
 
     static let key = "savingsOwnerName"
 
-    // MARK: - Accès profil actif
-
-    /// Nom du titulaire pour le profil actif (nil si non configuré ou vide).
-    static var ownerName: String? {
-        get { ownerName(for: ProfileStore.shared.activeProfile.id) }
-        set { setOwnerName(newValue, for: ProfileStore.shared.activeProfile.id) }
-    }
-
     // MARK: - Accès par profil
 
     static func ownerName(for profileId: UUID) -> String? {
@@ -45,12 +37,9 @@ enum SavingsOwnerStore {
     ///
     /// Si aucun nom n'est configuré pour ce profil, retourne toujours false
     /// (pas de faux positifs).
-    static func isOwnerIncomingTransfer(text: String) -> Bool {
-        isOwnerIncomingTransfer(text: text, profileId: ProfileStore.shared.activeProfile.id)
-    }
-
-    static func isOwnerIncomingTransfer(text: String, profileId: UUID) -> Bool {
-        guard let name = ownerName(for: profileId), !name.isEmpty else { return false }
+    /// - Parameter profileId: profil des opérations (nil : profil affiché).
+    static func isOwnerIncomingTransfer(text: String, profileId: UUID? = nil) -> Bool {
+        guard let name = ownerName(for: profileId ?? ProfileStore.shared.activeProfile.id), !name.isEmpty else { return false }
         let normalizedText = text
             .lowercased()
             .folding(options: .diacriticInsensitive, locale: .current)

@@ -16,26 +16,39 @@ final class EnableBankingCallbackHandler: ObservableObject {
     @Published var isShowingAccountSelection = false
     @Published var pendingAccountsForSelection: [EBAccount] = []
 
-    func handleCallback(url: URL, container: ModelContainer) {
+    /// Profil qui a demandé la connexion, retenu jusqu'à la fin de la synchro même si l'utilisateur en change.
+    private var target: (profileId: UUID, container: ModelContainer)?
+
+    private func markSettingsBadge(profileId: UUID) {
+        UserDefaults.standard.set(true, forKey: TabBadgeKeys.parametresKey(profileId: profileId))
+    }
+
+    func handleCallback(url: URL, profileManager: ProfileManager) {
         guard url.scheme == EnableBankingService.callbackScheme,
               url.host == "enablebanking-callback" else { return }
 
         let components = URLComponents(url: url, resolvingAgainstBaseURL: false)
         let params = components?.queryItems ?? []
 
+        let state = params.first { $0.name == "state" }?.value
+        let requestingId = EnableBankingService.authorizingProfileId(state: state, among: profileManager.profiles.map(\.id))
+        let profile = profileManager.profiles.first { $0.id == requestingId } ?? profileManager.activeProfile
+        EnableBankingService.forgetAuthorization(profileId: profile.id.uuidString)
+
         if let error = params.first(where: { $0.name == "error" })?.value {
             let desc = params.first(where: { $0.name == "error_description" })?.value ?? error
             lastError = desc
-            UserDefaults.standard.set(true, forKey: TabBadgeKeys.scopedParametresKey)
+            markSettingsBadge(profileId: profile.id)
             return
         }
 
         guard let code = params.first(where: { $0.name == "code" })?.value else {
             lastError = "Pas de code d'autorisation dans le callback."
-            UserDefaults.standard.set(true, forKey: TabBadgeKeys.scopedParametresKey)
+            markSettingsBadge(profileId: profile.id)
             return
         }
 
+        target = (profile.id, profileManager.containerFor(profile))
         isProcessing = true
         isSuccess = false
         progressMessage = "Authentification réussie..."
@@ -43,7 +56,7 @@ final class EnableBankingCallbackHandler: ObservableObject {
         lastError = nil
 
         Task {
-            let result = await EnableBankingService.createSession(code: code)
+            let result = await EnableBankingService.createSession(code: code, profileId: profile.id.uuidString)
             switch result {
             case .success(let accounts):
                 connectedAccounts = accounts
@@ -59,34 +72,36 @@ final class EnableBankingCallbackHandler: ObservableObject {
                     // Le sync sera déclenché via confirmSelection() après la sélection
                 } else {
                     defer { isProcessing = false }
-                    await performSync(container: container)
+                    await performSync()
                 }
             case .failure(let err):
                 isProcessing = false
                 lastError = err.localizedDescription
-                UserDefaults.standard.set(true, forKey: TabBadgeKeys.scopedParametresKey)
+                markSettingsBadge(profileId: profile.id)
             }
         }
     }
 
     /// Appelé par `EBAccountSelectionView` quand l'utilisateur confirme sa sélection.
-    func confirmSelection(includedUids: Set<String>, container: ModelContainer) {
+    func confirmSelection(includedUids: Set<String>) {
         isShowingAccountSelection = false
+        guard let target else { return }
         isProcessing = true
         // Calculer les UIDs exclus = tous les UIDs - ceux inclus par l'utilisateur
         let allUids = Set(pendingAccountsForSelection.map(\.uid))
         let excludedUids = allUids.subtracting(includedUids)
-        let pid = ProfileStore.shared.activeProfile.id.uuidString
-        EnableBankingService.saveExcludedEBUids(excludedUids, profileId: pid)
+        EnableBankingService.saveExcludedEBUids(excludedUids, profileId: target.profileId.uuidString)
         Task {
             defer { isProcessing = false }
-            await performSync(container: container)
+            await performSync()
         }
     }
 
-    private func performSync(container: ModelContainer) async {
+    private func performSync() async {
+        guard let target else { return }
         let syncResult = await EnableBankingService.syncAccountsAndTransactions(
-            modelContext: container.mainContext,
+            modelContext: target.container.mainContext,
+            profileId: target.profileId.uuidString,
             onProgress: { msg, val in
                 Task { @MainActor in
                     self.progressMessage = msg
@@ -96,7 +111,7 @@ final class EnableBankingCallbackHandler: ObservableObject {
         )
         if case .failure(let err) = syncResult {
             lastError = err.localizedDescription
-            UserDefaults.standard.set(true, forKey: TabBadgeKeys.scopedParametresKey)
+            markSettingsBadge(profileId: target.profileId)
         } else {
             // Succès
             self.progressMessage = "Synchronisation terminée avec succès !"

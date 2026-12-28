@@ -349,7 +349,7 @@ struct SettingsView: View {
         UserDefaults.standard.removeObject(forKey: ProfileStore.defaultsKey("portfolioLastRefreshDate"))
 
         FinaryAPIService.clearAllSessionData()
-        EnableBankingService.disconnect()
+        EnableBankingService.disconnect(profileId: ProfileStore.shared.activeProfile.id.uuidString)
     }
 
     private func refreshConnectionState() async {

@@ -80,4 +80,31 @@ final class ProfileIsolationTests: XCTestCase {
         let hexPart = filename.dropFirst("profile_".count).dropLast(".store".count)
         XCTAssertEqual(hexPart.count, 8)
     }
+
+    /// La base des versions précédentes (modèles donnés un par un) doit s'ouvrir telle quelle avec la liste unique.
+    @MainActor
+    func testStoreFromPreviousVersion_KeepsItsData() throws {
+        let folder = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+        try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
+        defer { try? FileManager.default.removeItem(at: folder) }
+        let url = folder.appendingPathComponent("ancienne.store")
+        do {
+            let previous = try ModelContainer(
+                for: Transaction.self, TransactionSplit.self, BanquePerso.Category.self, Account.self,
+                    FinaryAccount.self, AutoCategorizationRule.self,
+                    PortfolioSnapshot.self, EpargneSnapshot.self,
+                    ManualInvestmentAccount.self, ManualInvestmentPosition.self, SavingsGoal.self,
+                    ProjetLigneBudget.self, ProjetMouvementEpargne.self, ProjetReglages.self, ProjetTache.self,
+                configurations: ModelConfiguration(url: url)
+            )
+            previous.mainContext.insert(Transaction(amount: 42, type: .expense, merchant: "Ancienne"))
+            previous.mainContext.insert(SavingsGoal(name: "Vacances", targetAmount: 1_000))
+            previous.mainContext.insert(ProjetTache(periode: "Janvier", texte: "Visite"))
+            try previous.mainContext.save()
+        }
+        let context = ProfileManager.makeContainer(storeFile: url).mainContext
+        XCTAssertEqual(try context.fetch(FetchDescriptor<Transaction>()).map(\.merchant), ["Ancienne"])
+        XCTAssertEqual(try context.fetchCount(FetchDescriptor<SavingsGoal>()), 1)
+        XCTAssertEqual(try context.fetchCount(FetchDescriptor<ProjetTache>()), 1)
+    }
 }

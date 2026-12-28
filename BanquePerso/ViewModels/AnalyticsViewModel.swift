@@ -112,23 +112,6 @@ final class AnalyticsViewModel {
         return Self.mapRawToDerived(raw)
     }
 
-    /// Recalcule les données dérivées à partir des snapshots (données mensuelles, catégories, épargne).
-    func computeDerivedData(
-        snapshots: [ChartTransactionSnapshot],
-        periodRanges: [(start: Date, end: Date)],
-        selectedPeriodDateRange: (start: Date, end: Date)?,
-        livretByPeriodStart: [Date: Double]
-    ) -> DerivedData {
-        Self.mapRawToDerived(
-            Self.computeDerivedDataRaw(
-                snapshots: snapshots,
-                periodRanges: periodRanges,
-                selectedPeriodDateRange: selectedPeriodDateRange,
-                livretByPeriodStart: livretByPeriodStart
-            )
-        )
-    }
-
     private static func mapRawToDerived(_ raw: DerivedDataRaw) -> DerivedData {
         var result = DerivedData()
         result.monthlyData = raw.monthlyData

@@ -538,22 +538,6 @@ struct AnnualSummaryView: View {
     }
 
     // MARK: - Helpers
-    private static let monthLabelFormatter: DateFormatter = {
-        let f = DateFormatter()
-        f.locale = Locale(identifier: "fr_FR")
-        f.dateFormat = "MMM"
-        return f
-    }()
-
-    private func monthLabel(month: Int) -> String {
-        var comps = DateComponents()
-        comps.year = selectedYear
-        comps.month = month
-        comps.day = 1
-        let date = Calendar.current.date(from: comps) ?? Date()
-        return Self.monthLabelFormatter.string(from: date).capitalized
-    }
-
     private func loadSnapshots() {
         let cal = Calendar.current
 

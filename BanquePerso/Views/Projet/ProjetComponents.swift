@@ -24,63 +24,6 @@ enum ProjetCouleurs {
 
 // MARK: - Carte métrique
 
-struct ProjetCarteMetrique: View {
-    let titre: String
-    let valeur: String
-    var detail: String? = nil
-    var couleur: Color = AppDesign.titleColor
-    var icone: String? = nil
-
-    var body: some View {
-        VStack(alignment: .leading, spacing: 6) {
-            HStack(spacing: 6) {
-                if let icone {
-                    Image(systemName: icone)
-                        .font(.caption)
-                        .foregroundStyle(AppDesign.accent)
-                }
-                Text(titre.uppercased())
-                    .font(AppTypography.metricLabel)
-                    .fontWeight(.medium)
-                    .tracking(AppTypography.metricLabelTracking * 0.5)
-                    .foregroundStyle(AppDesign.captionColor)
-                    .lineLimit(2)
-                    .minimumScaleFactor(0.8)
-                    .fixedSize(horizontal: false, vertical: true)
-            }
-            Text(valeur)
-                .font(.system(.title3, design: .rounded).weight(.bold))
-                .foregroundStyle(couleur)
-                .lineLimit(1)
-                .minimumScaleFactor(0.6)
-                .fixedSize(horizontal: false, vertical: true)
-                .contentTransition(.numericText())
-            if let detail {
-                Text(detail)
-                    .font(.caption)
-                    .foregroundStyle(AppDesign.bodyColor)
-                    .fixedSize(horizontal: false, vertical: true)
-            }
-        }
-        // maxHeight infini : toutes les cartes d'une même ligne de grille ont la même hauteur.
-        .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
-        .padding(14)
-        .appCard()
-        .accessibilityElement(children: .combine)
-    }
-}
-
-/// Grille 2 colonnes de cartes métriques.
-struct ProjetGrille<Content: View>: View {
-    @ViewBuilder let content: Content
-
-    var body: some View {
-        LazyVGrid(columns: [GridItem(.flexible(), spacing: 12), GridItem(.flexible(), spacing: 12)], spacing: 12) {
-            content
-        }
-    }
-}
-
 // MARK: - En-tête de carte
 
 struct ProjetTitreCarte: View {
@@ -454,38 +397,6 @@ struct ProjetDetailRepliable<Content: View>: View {
 }
 
 // MARK: - Légende de graphique
-
-/// Légende compacte (pastille + libellé) ; passe sur deux colonnes si la ligne ne tient pas.
-struct ProjetLegende: View {
-    let items: [(libelle: String, couleur: Color)]
-
-    var body: some View {
-        ViewThatFits(in: .horizontal) {
-            HStack(spacing: 14) { pastilles }
-            LazyVGrid(
-                columns: [GridItem(.flexible(), alignment: .leading), GridItem(.flexible(), alignment: .leading)],
-                alignment: .leading, spacing: 6
-            ) { pastilles }
-        }
-        .frame(maxWidth: .infinity, alignment: .leading)
-        .accessibilityElement(children: .combine)
-    }
-
-    private var pastilles: some View {
-        ForEach(Array(items.enumerated()), id: \.offset) { _, it in
-            HStack(spacing: 5) {
-                RoundedRectangle(cornerRadius: 2, style: .continuous)
-                    .fill(it.couleur)
-                    .frame(width: 10, height: 10)
-                Text(it.libelle)
-                    .font(.caption)
-                    .foregroundStyle(AppDesign.bodyColor)
-                    .lineLimit(1)
-                    .fixedSize()
-            }
-        }
-    }
-}
 
 // MARK: - Axes de graphiques
 

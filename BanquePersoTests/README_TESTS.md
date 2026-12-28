@@ -1,6 +1,6 @@
 # Tests unitaires BanquePerso
 
-251 tests, lancés à chaque compilation par GitHub Actions. Contenu détaillé : [docs/TESTING.md](../docs/TESTING.md).
+254 tests, lancés à chaque compilation par GitHub Actions. Contenu détaillé : [docs/TESTING.md](../docs/TESTING.md).
 
 La cible `BanquePersoTests` est déjà dans le projet. Un nouveau fichier de test doit être ajouté à cette cible.
 

@@ -7,14 +7,7 @@ import SwiftData
 /// Crée un ModelContainer vide in-memory avec le schéma complet de l'app.
 @MainActor
 func makeEmptyContainer() throws -> ModelContainer {
-    try ModelContainer(
-        for: Transaction.self, TransactionSplit.self, BanquePerso.Category.self, Account.self,
-            FinaryAccount.self, AutoCategorizationRule.self,
-            PortfolioSnapshot.self, EpargneSnapshot.self,
-            ManualInvestmentAccount.self, ManualInvestmentPosition.self, SavingsGoal.self,
-            ProjetLigneBudget.self, ProjetMouvementEpargne.self, ProjetReglages.self, ProjetTache.self,
-        configurations: ModelConfiguration(isStoredInMemoryOnly: true)
-    )
+    try ModelContainer(for: Schema(BanquePersoModels.all), configurations: [ModelConfiguration(isStoredInMemoryOnly: true)])
 }
 
 /// Crée un ModelContainer in-memory peuplé depuis le jeu de données inventé.

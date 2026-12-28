@@ -88,7 +88,7 @@ enum NotificationScheduler {
                   !ebAccounts.isEmpty else { continue }
 
             if profile.id == currentActiveId {
-                let apiBalance = await EnableBankingService.fetchTotalBalanceFromAPI()
+                let apiBalance = await EnableBankingService.fetchTotalBalanceFromAPI(profileId: profile.id)
                 let cacheKey = ProfileStore.defaultsKey("lastApiBalanceForNotifications", profileId: profile.id)
                 let previous = UserDefaults.standard.double(forKey: cacheKey)
                 let effective = apiBalance != 0 ? apiBalance : previous

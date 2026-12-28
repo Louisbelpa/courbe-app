@@ -15,17 +15,17 @@ protocol BankingServiceProtocol {
     /// Import incrémental des transactions depuis Enable Banking.
     @MainActor func refreshAndImportTransactions(
         modelContext: ModelContext,
-        profileId: String?
+        profileId: String
     ) async -> (imported: [ImportedTransactionSummary], skipped: Int, completeness: EnableBankingService.ImportCompleteness)
 
     /// Supprime les doublons créés pendant un sync (ex. PDNG Boursorama).
-    @MainActor func removeGlobalDuplicateTransactions(modelContext: ModelContext)
+    @MainActor func removeGlobalDuplicateTransactions(modelContext: ModelContext, profileId: UUID?)
 
     /// Synchronise les crédits des livrets manuels (calcul depuis les transactions réelles).
-    @MainActor func syncManualLivretCredits(modelContext: ModelContext)
+    @MainActor func syncManualLivretCredits(modelContext: ModelContext, profileId: UUID?)
 
     /// Retourne le solde calculé pour un livret manuel (cumul des crédits).
-    @MainActor func computedBalanceForManualLivret(account: Account, modelContext: ModelContext) -> Double
+    @MainActor func computedBalanceForManualLivret(account: Account, modelContext: ModelContext, profileId: UUID?) -> Double
 
     /// Nettoie les comptes EB orphelins (plus référencés dans la session active).
     @MainActor func cleanOrphanedEBAccounts(modelContext: ModelContext, profileId: String)
@@ -72,25 +72,25 @@ struct LiveBankingService: BankingServiceProtocol {
     @MainActor
     func refreshAndImportTransactions(
         modelContext: ModelContext,
-        profileId: String?
+        profileId: String
     ) async -> (imported: [ImportedTransactionSummary], skipped: Int, completeness: EnableBankingService.ImportCompleteness) {
         await EnableBankingService.refreshAndImportTransactions(modelContext: modelContext, profileId: profileId)
     }
 
     @MainActor
-    func removeGlobalDuplicateTransactions(modelContext: ModelContext) {
+    func removeGlobalDuplicateTransactions(modelContext: ModelContext, profileId: UUID?) {
         // Après un import incrémental (14 jours) : inutile de relire tout l'historique.
-        EnableBankingService.removeGlobalDuplicateTransactions(modelContext: modelContext, limit: 1_800)
+        EnableBankingService.removeGlobalDuplicateTransactions(modelContext: modelContext, limit: 1_800, profileId: profileId?.uuidString)
     }
 
     @MainActor
-    func syncManualLivretCredits(modelContext: ModelContext) {
-        EnableBankingService.syncManualLivretCredits(modelContext: modelContext)
+    func syncManualLivretCredits(modelContext: ModelContext, profileId: UUID?) {
+        EnableBankingService.syncManualLivretCredits(modelContext: modelContext, profileId: profileId)
     }
 
     @MainActor
-    func computedBalanceForManualLivret(account: Account, modelContext: ModelContext) -> Double {
-        EnableBankingService.computedBalanceForManualLivret(account: account, modelContext: modelContext)
+    func computedBalanceForManualLivret(account: Account, modelContext: ModelContext, profileId: UUID?) -> Double {
+        EnableBankingService.computedBalanceForManualLivret(account: account, modelContext: modelContext, profileId: profileId)
     }
 
     @MainActor

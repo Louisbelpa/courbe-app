@@ -1,4 +1,5 @@
 import XCTest
+import SwiftData
 @testable import BanquePerso
 
 /// Tests unitaires pour EnableBankingService et ses types associés.
@@ -164,6 +165,42 @@ final class EnableBankingServiceTests: XCTestCase {
             profileId: fakeId
         )
         XCTAssertTrue(result)
+    }
+
+    // MARK: - Chaque traitement reste sur son profil
+
+    /// Le retrait d'un profil non affiché se reconnaît au nom de SON titulaire, pas à celui du profil affiché.
+    @MainActor
+    func testLivretWithdrawal_StaysLinkedForAnotherProfile() throws {
+        let profileId = UUID()
+        SavingsOwnerStore.setOwnerName("Jean Dupont", for: profileId)
+        defer { SavingsOwnerStore.setOwnerName(nil, for: profileId) }
+        let container = try makeEmptyContainer()
+        let context = container.mainContext
+        let livret = Account(name: "Livret A", isSavings: true)
+        let current = Account(name: "Compte courant")
+        let withdrawal = Transaction(amount: 200, type: .income, merchant: "VIR DE JEAN DUPONT", account: current)
+        context.insert(livret)
+        context.insert(current)
+        context.insert(withdrawal)
+        withdrawal.debitedFromManualAccountId = livret.id
+        try context.save()
+
+        EnableBankingService.syncManualLivretCredits(modelContext: context, profileId: profileId)
+        XCTAssertEqual(withdrawal.debitedFromManualAccountId, livret.id)
+    }
+
+    func testBankConnection_GoesBackToTheProfileThatAskedForIt() {
+        let first = UUID(), second = UUID()
+        EnableBankingService.rememberAuthorization(state: "demande-1", profileId: first.uuidString)
+        EnableBankingService.rememberAuthorization(state: "demande-2", profileId: second.uuidString)
+        defer {
+            EnableBankingService.forgetAuthorization(profileId: first.uuidString)
+            EnableBankingService.forgetAuthorization(profileId: second.uuidString)
+        }
+        XCTAssertEqual(EnableBankingService.authorizingProfileId(state: "demande-1", among: [second, first]), first)
+        XCTAssertNil(EnableBankingService.authorizingProfileId(state: "inconnue", among: [first, second]))
+        XCTAssertNil(EnableBankingService.authorizingProfileId(state: nil, among: [first, second]))
     }
 
     // MARK: - LabelNormalizer.normalizedKeyForDeduplication

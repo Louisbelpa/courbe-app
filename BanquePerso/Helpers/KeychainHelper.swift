@@ -271,9 +271,6 @@ enum KeychainHelper {
         return v.isEmpty ? nil : v
     }
 
-    /// Supprime l’Application ID Enable Banking pour le profil actif.
-    static func deleteEBAppId() -> Bool { deleteEBAppId(profileId: currentProfileId) }
-
     static func deleteEBAppId(profileId: String) -> Bool {
         delete(service: ebService, account: ebAppIdAccount(for: profileId))
     }
@@ -304,8 +301,6 @@ enum KeychainHelper {
         return v.isEmpty ? nil : v
     }
 
-    static func deleteEBPrivateKey() -> Bool { deleteEBPrivateKey(profileId: currentProfileId) }
-
     static func deleteEBPrivateKey(profileId: String) -> Bool {
         delete(service: ebService, account: ebPrivateKeyAccount(for: profileId))
     }
@@ -323,14 +318,8 @@ enum KeychainHelper {
 
     // MARK: - Session ID
 
-    static func saveEBSessionId(_ sessionId: String) -> Bool {
-        saveEBSessionId(sessionId, profileId: currentProfileId)
-    }
     static func loadEBSessionId() -> String? {
         loadEBSessionId(profileId: currentProfileId)
-    }
-    static func deleteEBSessionId() -> Bool {
-        deleteEBSessionId(profileId: currentProfileId)
     }
 
     static func saveEBSessionId(_ sessionId: String, profileId: String) -> Bool {
@@ -345,15 +334,6 @@ enum KeychainHelper {
 
     // MARK: - Accounts JSON
 
-    static func saveEBAccounts(_ json: Data) -> Bool {
-        saveEBAccounts(json, profileId: currentProfileId)
-    }
-    static func loadEBAccounts() -> Data? {
-        loadEBAccounts(profileId: currentProfileId)
-    }
-    static func deleteEBAccounts() -> Bool {
-        deleteEBAccounts(profileId: currentProfileId)
-    }
 
     static func saveEBAccounts(_ json: Data, profileId: String) -> Bool {
         save(service: ebService, account: "accounts_json_\(profileId)", data: json)

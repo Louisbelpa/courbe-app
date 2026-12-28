@@ -185,26 +185,6 @@ struct AccountTransactionsView: View {
     /// Solde (lecture depuis le cache).
     private var calculatedBalance: Double { cachedCalculatedBalance }
 
-    /// Solde à la fin du jour D, recalculé à partir des transactions après D (utilise le cache des transactions).
-    private func balanceAtEndOfDay(_ date: Date) -> Double {
-        let cal = Calendar.current
-        let startOfDay = cal.startOfDay(for: date)
-        guard let endOfDay = cal.date(byAdding: .day, value: 1, to: startOfDay) else { return cachedCalculatedBalance }
-        let txsAfter = cachedAccountTransactions.filter { tx in
-            guard tx.date >= endOfDay else { return false }
-            if isManualLivretA { return true }
-            return !tx.isHidden
-        }
-        let netAfter = txsAfter.reduce(0.0) { sum, tx in
-            let signed: Double
-            if tx.creditedToManualAccountId == account.id { signed = tx.amount }
-            else if tx.debitedFromManualAccountId == account.id || tx.type == .income { signed = -tx.amount }
-            else { signed = tx.amount }
-            return sum + signed
-        }
-        return cachedCalculatedBalance - netAfter
-    }
-
     /// Points du graphique d’évolution du solde du livret selon la période.
     private func computeLivretChartPoints() -> [EvolutionChartPoint] {
         let cal = Calendar.current

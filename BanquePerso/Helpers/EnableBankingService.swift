@@ -285,11 +285,6 @@ enum EnableBankingService {
         return ts > 0 ? Date(timeIntervalSince1970: ts) : nil
     }
 
-    /// Nombre de jours entiers restants avant expiration (nil si pas de session ou date inconnue).
-    static var daysUntilSessionExpiry: Int? {
-        daysUntilSessionExpiry(profileId: ProfileStore.shared.activeProfile.id.uuidString)
-    }
-
     static func daysUntilSessionExpiry(profileId: String) -> Int? {
         guard KeychainHelper.loadEBSessionId(profileId: profileId) != nil,
               let validUntil = sessionValidUntil(profileId: profileId) else { return nil }
@@ -592,9 +587,9 @@ enum EnableBankingService {
         var id: String { "\(country)_\(name)" }
     }
 
-    static func fetchAvailableBanks(country: String = "FR") async -> Result<[ASPSP], EnableBankingError> {
+    static func fetchAvailableBanks(country: String = "FR", profileId: String) async -> Result<[ASPSP], EnableBankingError> {
         guard let url = URL(string: "\(apiRoot)/aspsps?country=\(country)"),
-              let req = authorizedRequest(url: url) else {
+              let req = authorizedRequest(url: url, profileId: profileId) else {
             return .failure(.notConfigured)
         }
         do {
@@ -631,12 +626,29 @@ enum EnableBankingService {
 
     // MARK: - Auth flow
 
-    static func startAuthorization(bankName: String = "CIC", bankCountry: String = "FR") async -> Result<URL, EnableBankingError> {
-        guard isConfigured else {
-            return .failure(.notConfigured)
-        }
+    // Entre la demande et le retour de la banque, l'utilisateur peut changer de profil, ou l'app être relancée :
+    // chaque profil garde l'identifiant de sa demande (`state`), que la banque renvoie.
+    private static func pendingStateKey(profileId: String) -> String { "eb_pending_auth_state_\(profileId)" }
+
+    static func rememberAuthorization(state: String, profileId: String) {
+        UserDefaults.standard.set(state, forKey: pendingStateKey(profileId: profileId))
+    }
+
+    static func forgetAuthorization(profileId: String) {
+        UserDefaults.standard.removeObject(forKey: pendingStateKey(profileId: profileId))
+    }
+
+    /// Profil qui a lancé cette demande (nil : inconnue).
+    static func authorizingProfileId(state: String?, among profileIds: [UUID]) -> UUID? {
+        guard let state, !state.isEmpty else { return nil }
+        return profileIds.first { UserDefaults.standard.string(forKey: pendingStateKey(profileId: $0.uuidString)) == state }
+    }
+
+    static func startAuthorization(bankName: String = "CIC", bankCountry: String = "FR", profileId: String) async -> Result<URL, EnableBankingError> {
         guard let url = URL(string: "\(apiRoot)/auth") else { return .failure(.invalidResponse) }
 
+        // La page de retour lit ce préfixe pour choisir l'app à rouvrir.
+        let state = (isPreprod ? "preprod-" : "") + UUID().uuidString
         let body: [String: Any] = [
             "access": [
                 "valid_until": iso8601Formatter.string(from: Date().addingTimeInterval(90 * 86400)),
@@ -644,8 +656,7 @@ enum EnableBankingService {
                 "transactions": true
             ],
             "aspsp": ["name": bankName, "country": bankCountry],
-            // La page de retour lit ce préfixe pour choisir l'app à rouvrir.
-            "state": (isPreprod ? "preprod-" : "") + UUID().uuidString,
+            "state": state,
             "redirect_url": webRedirectURL,
             "language": "fr"
         ]
@@ -654,8 +665,8 @@ enum EnableBankingService {
             return .failure(.invalidResponse)
         }
 
-        guard let req = authorizedRequest(url: url, method: "POST", body: jsonData) else {
-            return .failure(.apiError("Échec génération JWT Enable Banking (clé privée / app_id)."))
+        guard let req = authorizedRequest(url: url, method: "POST", body: jsonData, profileId: profileId) else {
+            return .failure(.notConfigured)
         }
 
         do {
@@ -668,16 +679,17 @@ enum EnableBankingService {
                 let msg = (try? JSONSerialization.jsonObject(with: data) as? [String: Any])?["message"] as? String
                 return .failure(.apiError(msg ?? "Erreur \(statusCode)"))
             }
+            rememberAuthorization(state: state, profileId: profileId)
             return .success(redirectURL)
         } catch {
             return .failure(.network(error))
         }
     }
 
-    static func createSession(code: String) async -> Result<[EBAccount], EnableBankingError> {
+    static func createSession(code: String, profileId: String) async -> Result<[EBAccount], EnableBankingError> {
         guard let url = URL(string: "\(apiRoot)/sessions") else { return .failure(.invalidResponse) }
         let body = try? JSONSerialization.data(withJSONObject: ["code": code])
-        guard let req = authorizedRequest(url: url, method: "POST", body: body) else {
+        guard let req = authorizedRequest(url: url, method: "POST", body: body, profileId: profileId) else {
             return .failure(.notConfigured)
         }
 
@@ -691,13 +703,12 @@ enum EnableBankingService {
                 AppLogger.data.error("Enable Banking POST /sessions échec \((response as? HTTPURLResponse)?.statusCode ?? 0): \(rawBody.prefix(500))")
                 return .failure(.apiError("Impossible de créer la session (\((response as? HTTPURLResponse)?.statusCode ?? 0))"))
             }
-            _ = KeychainHelper.saveEBSessionId(sessionId)
+            _ = KeychainHelper.saveEBSessionId(sessionId, profileId: profileId)
 
             // Mémorise l'expiration du consentement (J+90 par défaut, ou la date
             // réelle renvoyée par l'API si présente) pour prévenir avant échéance.
-            let pid = ProfileStore.shared.activeProfile.id.uuidString
             let validUntil = parseSessionValidUntil(from: json) ?? Date().addingTimeInterval(90 * 86400)
-            saveSessionValidUntil(validUntil, profileId: pid)
+            saveSessionValidUntil(validUntil, profileId: profileId)
 
             var accounts = parseAccounts(from: json)
 
@@ -707,14 +718,14 @@ enum EnableBankingService {
                 let uids = extractAccountUids(from: json)
                 if !uids.isEmpty {
                     AppLogger.data.info("Enable Banking: \(uids.count) UIDs trouvés, récupération des détails…")
-                    accounts = await fetchAccountDetails(uids: uids)
+                    accounts = await fetchAccountDetails(uids: uids, profileId: profileId)
                 }
             }
 
             AppLogger.data.info("Enable Banking: \(accounts.count) compte(s) récupéré(s)")
 
             if let encoded = try? JSONEncoder().encode(accounts) {
-                _ = KeychainHelper.saveEBAccounts(encoded)
+                _ = KeychainHelper.saveEBAccounts(encoded, profileId: profileId)
             }
 
             return .success(accounts)
@@ -741,12 +752,12 @@ enum EnableBankingService {
     }
 
     /// Récupère les détails de chaque compte via GET /accounts/{uid}/details.
-    private static func fetchAccountDetails(uids: [String]) async -> [EBAccount] {
+    private static func fetchAccountDetails(uids: [String], profileId: String) async -> [EBAccount] {
         await withTaskGroup(of: EBAccount?.self, returning: [EBAccount].self) { group in
             for uid in uids {
                 group.addTask {
                     guard let url = URL(string: "\(apiRoot)/accounts/\(uid)/details"),
-                          let req = authorizedRequest(url: url) else { return nil }
+                          let req = authorizedRequest(url: url, profileId: profileId) else { return nil }
                     do {
                         let (data, response) = try await send(req)
                         let statusCode = (response as? HTTPURLResponse)?.statusCode ?? 0
@@ -827,14 +838,11 @@ enum EnableBankingService {
     }
 
     static func loadCachedAccounts(profileId: String? = nil) -> [EBAccount] {
-        let raw = profileId != nil
-            ? KeychainHelper.loadEBAccounts(profileId: profileId!)
-            : KeychainHelper.loadEBAccounts()
-        guard let data = raw,
+        let effectivePid = profileId ?? ProfileStore.shared.activeProfile.id.uuidString
+        guard let data = KeychainHelper.loadEBAccounts(profileId: effectivePid),
               let decoded = try? JSONDecoder().decode([EBAccount].self, from: data) else { return [] }
 
         // Filtrer les UIDs exclus pour ce profil (comptes appartenant à un autre profil)
-        let effectivePid = profileId ?? ProfileStore.shared.activeProfile.id.uuidString
         let excluded = loadExcludedEBUids(profileId: effectivePid)
 
         var seen: Set<String> = []
@@ -1333,10 +1341,10 @@ enum EnableBankingService {
 
     // MARK: - Déconnexion
 
-    static func disconnect() {
-        clearSessionValidUntil(profileId: ProfileStore.shared.activeProfile.id.uuidString)
-        _ = KeychainHelper.deleteEBSessionId()
-        _ = KeychainHelper.deleteEBAccounts()
+    static func disconnect(profileId: String) {
+        clearSessionValidUntil(profileId: profileId)
+        _ = KeychainHelper.deleteEBSessionId(profileId: profileId)
+        _ = KeychainHelper.deleteEBAccounts(profileId: profileId)
     }
 
     static func fullReset() {

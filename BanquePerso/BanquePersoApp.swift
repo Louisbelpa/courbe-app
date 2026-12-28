@@ -764,81 +764,25 @@ final class ProfileManager {
     var pendingEntryOffset: CGFloat = 0
 
     static func makeContainer(storeFile: URL) -> ModelContainer {
+        let schema = Schema(BanquePersoModels.all)
+        func open() throws -> ModelContainer {
+            try ModelContainer(for: schema, configurations: [ModelConfiguration(url: storeFile)])
+        }
         do {
-            return try ModelContainer(
-                for: Transaction.self,
-                    TransactionSplit.self,
-                    Category.self,
-                    Account.self,
-                    FinaryAccount.self,
-                    AutoCategorizationRule.self,
-                    PortfolioSnapshot.self,
-                    EpargneSnapshot.self,
-                    ManualInvestmentAccount.self,
-                    ManualInvestmentPosition.self,
-                    SavingsGoal.self,
-                    ProjetLigneBudget.self,
-                    ProjetMouvementEpargne.self,
-                    ProjetReglages.self,
-                    ProjetTache.self,
-                configurations: ModelConfiguration(url: storeFile)
-            )
+            return try open()
         } catch {
             AppLogger.data.error("ModelContainer init failed: \(error.localizedDescription)")
 
             // Retry without deleting — the error may be transient
-            if let retried = try? ModelContainer(
-                for: Transaction.self,
-                    TransactionSplit.self,
-                    Category.self,
-                    Account.self,
-                    FinaryAccount.self,
-                    AutoCategorizationRule.self,
-                    PortfolioSnapshot.self,
-                    EpargneSnapshot.self,
-                    ManualInvestmentAccount.self,
-                    ManualInvestmentPosition.self,
-                    SavingsGoal.self,
-                    ProjetLigneBudget.self,
-                    ProjetMouvementEpargne.self,
-                    ProjetReglages.self,
-                    ProjetTache.self,
-                configurations: ModelConfiguration(url: storeFile)
-            ) {
-                return retried
-            }
+            if let retried = try? open() { return retried }
 
             AppLogger.data.warning("Quarantining potentially corrupt database at \(storeFile.path)")
             quarantineStoreFiles(storeFile: storeFile)
-            if let recovered = try? ModelContainer(
-                for: Transaction.self,
-                    TransactionSplit.self,
-                    Category.self,
-                    Account.self,
-                    FinaryAccount.self,
-                    AutoCategorizationRule.self,
-                    PortfolioSnapshot.self,
-                    EpargneSnapshot.self,
-                    ManualInvestmentAccount.self,
-                    ManualInvestmentPosition.self,
-                    SavingsGoal.self,
-                    ProjetLigneBudget.self,
-                    ProjetMouvementEpargne.self,
-                    ProjetReglages.self,
-                    ProjetTache.self,
-                configurations: ModelConfiguration(url: storeFile)
-            ) {
-                return recovered
-            }
+            if let recovered = try? open() { return recovered }
+
             AppLogger.data.error("Impossible de créer le ModelContainer pour \(storeFile.path) — fallback en mémoire")
             do {
-                return try ModelContainer(
-                    for: Transaction.self, TransactionSplit.self, Category.self, Account.self, FinaryAccount.self,
-                         AutoCategorizationRule.self, PortfolioSnapshot.self, EpargneSnapshot.self,
-                         ManualInvestmentAccount.self, ManualInvestmentPosition.self, SavingsGoal.self,
-                         ProjetLigneBudget.self, ProjetMouvementEpargne.self, ProjetReglages.self, ProjetTache.self,
-                    configurations: ModelConfiguration(isStoredInMemoryOnly: true)
-                )
+                return try ModelContainer(for: schema, configurations: [ModelConfiguration(isStoredInMemoryOnly: true)])
             } catch {
                 AppLogger.data.error("Fallback in-memory ModelContainer échoué : \(error)")
                 fatalError("Impossible de créer un ModelContainer in-memory : \(error)")
@@ -925,16 +869,13 @@ struct BanquePersoApp: App {
                         .modelContainer(profileManager.activeContainer)
                         .background(AppDesign.background.ignoresSafeArea())
                         .onOpenURL { url in
-                            ebCallbackHandler.handleCallback(url: url, container: profileManager.activeContainer)
+                            ebCallbackHandler.handleCallback(url: url, profileManager: profileManager)
                         }
                         .sheet(isPresented: $ebCallbackHandler.isShowingAccountSelection) {
                             EBAccountSelectionView(
                                 accounts: ebCallbackHandler.pendingAccountsForSelection,
                                 onConfirm: { selectedUids in
-                                    ebCallbackHandler.confirmSelection(
-                                        includedUids: selectedUids,
-                                        container: profileManager.activeContainer
-                                    )
+                                    ebCallbackHandler.confirmSelection(includedUids: selectedUids)
                                 }
                             )
                         }

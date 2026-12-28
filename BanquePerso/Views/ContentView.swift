@@ -27,8 +27,6 @@ struct ContentView: View {
     @AppStorage(UserDefaultsKeys.curveDesign) private var curveDesign = true
     @State private var analyseNewCount: Int = 0
     @State private var parametresHasError: Bool = false
-    @State private var showGlobalSearch = false
-
     var body: some View {
         ZStack {
             if curveDesign {
@@ -192,31 +190,18 @@ struct RootTabView: View {
     let parametresHasError: Bool
     let reloadBadges: () -> Void
 
-    @State private var showGlobalSearch = false
-
     var body: some View {
-        if #available(iOS 17, *) {
-            ModernTabView(
-                navigationState: navigationState,
-                profileManager: profileManager,
-                analyseNewCount: analyseNewCount,
-                parametresHasError: parametresHasError,
-                reloadBadges: reloadBadges
-            )
-        } else {
-            LegacyTabView(
-                navigationState: navigationState,
-                profileManager: profileManager,
-                analyseNewCount: analyseNewCount,
-                parametresHasError: parametresHasError,
-                reloadBadges: reloadBadges,
-                showGlobalSearch: $showGlobalSearch
-            )
-        }
+        ModernTabView(
+            navigationState: navigationState,
+            profileManager: profileManager,
+            analyseNewCount: analyseNewCount,
+            parametresHasError: parametresHasError,
+            reloadBadges: reloadBadges
+        )
     }
 }
 
-// MARK: - Modern TabView (iOS 17+)
+// MARK: - TabView classique
 
 struct ModernTabView: View {
     /// Thème de la barre d’onglets / teinte : suit le profil « chrome » (pas seulement `activeProfile` après idle).
@@ -293,111 +278,6 @@ struct ModernTabView: View {
         }
         .onReceive(NotificationCenter.default.publisher(for: AppDesign.openHomeFromNotification)) { _ in
             navigationState.navigateToHome()
-        }
-        .sheet(isPresented: $nav.showEpargneCategorySheet) {
-            EpargneCategoryDetailSheet(
-                externalPeriodStart: navigationState.epargnePeriod?.start,
-                externalPeriodEnd: navigationState.epargnePeriod?.end
-            )
-        }
-    }
-}
-
-// MARK: - Legacy TabView (iOS < 17)
-
-struct LegacyTabView: View {
-    private var tabChromeTheme: AccentTheme {
-        ProfilePreferences.readAccentTheme(for: profileManager.profileForTabBarChrome.id)
-    }
-
-    private var tabChromeAccent: Color { tabChromeTheme.accent }
-    let navigationState: NavigationState
-    let profileManager: ProfileManager
-    let analyseNewCount: Int
-    let parametresHasError: Bool
-    let reloadBadges: () -> Void
-    @Binding var showGlobalSearch: Bool
-
-    var body: some View {
-        @Bindable var nav = navigationState
-        TabView(selection: $nav.selectedTab) {
-            NavigationStack {
-                ProfileSwitcherContainer()
-            }
-            .badge(analyseNewCount > 0 ? analyseNewCount : 0)
-            .tag(0)
-            .tabItem {
-                Label("Accueil", systemImage: "house")
-            }
-
-            TransactionListView()
-                .tag(1)
-                .tabItem {
-                    Label("Analyse", systemImage: "chart.pie.fill")
-                }
-
-            if profileManager.profileForTabBarChrome.showBourse {
-                PortfolioView()
-                    .tag(2)
-                    .tabItem {
-                        Label("Bourse", systemImage: "chart.line.uptrend.xyaxis")
-                    }
-            }
-
-            NavigationStack(path: $nav.settingsPath) {
-                SettingsView(showCloseButton: false)
-                    .navigationDestination(for: NavigationState.SettingsRoute.self) { route in
-                        switch route {
-                        case .enableBankingReconnect:
-                            EnableBankingSetupView(startReconnect: true)
-                        }
-                    }
-            }
-            .toolbarBackground(tabChromeTheme.background, for: .navigationBar)
-            .badge(parametresHasError ? "!" : nil)
-            .tag(3)
-            .tabItem {
-                Label("Paramètres", systemImage: "gearshape")
-            }
-        }
-        .tint(tabChromeAccent)
-        .toolbarBackground(tabChromeTheme.background, for: .tabBar)
-        .animation(AppMotion.chromeEase, value: nav.selectedTab)
-        .animation(AppMotion.chromeEase, value: profileManager.profileForTabBarChrome.id)
-        .animation(AppMotion.chromeBourseSpring, value: profileManager.profileForTabBarChrome.showBourse)
-        .overlay(alignment: .bottomTrailing) {
-            VStack(spacing: 10) {
-                Button {
-                    showGlobalSearch = true
-                } label: {
-                    Image(systemName: "magnifyingglass")
-                        .font(.system(size: 16, weight: .medium))
-                        .foregroundStyle(.white)
-                        .frame(width: 42, height: 42)
-                        .background(Circle().fill(tabChromeTheme.accentFill.opacity(0.9)))
-                        .shadow(color: .black.opacity(0.16), radius: 5, y: 2)
-                }
-            }
-            .padding(.trailing, 16)
-            .padding(.bottom, 58)
-        }
-        .onChange(of: navigationState.selectedTab) { _, newValue in
-            HapticService.selection()
-            if newValue == 3 {
-                UserDefaults.standard.set(false, forKey: TabBadgeKeys.parametresKey(profileId: profileManager.profileForTabBarChrome.id))
-            }
-            reloadBadges()
-        }
-        .onAppear { reloadBadges() }
-        .onReceive(NotificationCenter.default.publisher(for: NSNotification.Name("reloadTabBadges"))) { _ in
-            reloadBadges()
-        }
-        .onReceive(NotificationCenter.default.publisher(for: AppDesign.openHomeFromNotification)) { _ in
-            navigationState.navigateToHome()
-        }
-        .sheet(isPresented: $showGlobalSearch) {
-            GlobalSearchView()
-                .id(profileManager.profileForTabBarChrome.id)
         }
         .sheet(isPresented: $nav.showEpargneCategorySheet) {
             EpargneCategoryDetailSheet(

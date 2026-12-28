@@ -387,13 +387,6 @@ struct PortfolioView: View {
         )
     }
 
-    private func accountIconName(for account: FinaryAccount) -> String {
-        let t = (account.accountType ?? "").lowercased()
-        if t.contains("pea") { return "chart.line.uptrend.xyaxis" }
-        if t.contains("pee") || t.contains("per") { return "briefcase.fill" }
-        return "banknote.fill"
-    }
-
     // MARK: - Carte compte Bourse (contenu avec bloc données 3 niveaux + effet touch)
     private struct AccountCardContent: View {
     let account: FinaryAccount

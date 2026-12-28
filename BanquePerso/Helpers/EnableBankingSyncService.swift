@@ -601,7 +601,8 @@ extension EnableBankingService {
         // Résolu dès l'entrée : TOUS les appels API de ce sync doivent être signés avec les
         // credentials de CE profil (le BGTask synchronise aussi les profils non actifs).
         let resolvedPid = profileId ?? ProfileStore.shared.activeProfile.id.uuidString
-        let ebAccounts = loadCachedAccounts(profileId: profileId)
+        let ebAccounts = loadCachedAccounts(profileId: resolvedPid)
+        let ownerId = UUID(uuidString: resolvedPid)
 
         switch mode {
         case .fullSync:
@@ -675,7 +676,7 @@ extension EnableBankingService {
                     existing.balance = newBal
                 }
             } else {
-                let pid = profileId ?? ProfileStore.shared.activeProfile.id.uuidString
+                let pid = resolvedPid
                 let relinkMap = loadEBDetachedRelinkMap(profileId: pid)
                 if let relinkUUIDStr = relinkMap[eb.uid],
                    let relinkUUID = UUID(uuidString: relinkUUIDStr),
@@ -995,7 +996,7 @@ extension EnableBankingService {
                     accountId: linkedAccount.id, date: tx.parsedDate,
                     amount: amount, note: tx.label, merchant: merchantPart
                 )
-                let isLivret = Transaction.isTransferToLivret(text: "\(merchantPart) \(tx.label)") || Transaction.isTransferFromLivret(text: "\(merchantPart) \(tx.label)")
+                let isLivret = Transaction.isLivretTransfer(text: "\(merchantPart) \(tx.label)", profileId: ownerId)
 
                 if !isLivret, let dup = heuristicLookup[heuristicKey] {
                     var didChange = assign(tx.status?.uppercased(), to: \.bankTransactionStatus, of: dup)
@@ -1141,7 +1142,8 @@ extension EnableBankingService {
                 applyTransferToManualLivretAIfNeeded(
                     transaction: transaction,
                     linkedAccount: linkedAccount,
-                    modelContext: modelContext
+                    modelContext: modelContext,
+                    profileId: ownerId
                 )
 
                 // Sauvegarde intermédiaire par lots de 200 pour limiter la pression mémoire
@@ -1164,7 +1166,8 @@ extension EnableBankingService {
         applyPendingLivretTransfers(
             modelContext: modelContext,
             currentAccountIds: currentAccountIds,
-            includingWithdrawals: mode == .incrementalRefresh
+            includingWithdrawals: mode == .incrementalRefresh,
+            profileId: ownerId
         )
 
         // 🔒 Persiste IMMÉDIATEMENT les transactions importées, AVANT la phase lourde
@@ -1193,7 +1196,7 @@ extension EnableBankingService {
 
         // Full sync applique déjà les soldes API sur chaque `Account` ; l’import incrémental ne le fait pas.
         if mode == .incrementalRefresh, !ebAccounts.isEmpty {
-            await refreshLinkedAccountsBalances(modelContext: modelContext, profileId: profileId)
+            await refreshLinkedAccountsBalances(modelContext: modelContext, profileId: resolvedPid)
         }
 
         // Catégorisation + dedup global : DIFFÉRÉS et non bloquants pour les DEUX modes.
@@ -1231,7 +1234,7 @@ extension EnableBankingService {
     @MainActor
     static func syncAccountsAndTransactions(
         modelContext: ModelContext,
-        profileId: String? = nil,
+        profileId: String,
         forceHistory: Bool = false,
         onProgress: ((String, Double) -> Void)? = nil
     ) async -> Result<(imported: [ImportedTransactionSummary], skipped: Int), EnableBankingError> {
@@ -1254,7 +1257,7 @@ extension EnableBankingService {
     /// Récupère les transactions depuis l'API Enable Banking et les importe en base. Utilisé par le pull-to-refresh (Debug et Release).
     /// Premier chargement (base vide) : 2 ans d'historique. Ensuite : seulement les 2 derniers jours pour un refresh rapide.
     @MainActor
-    static func refreshAndImportTransactions(modelContext: ModelContext, profileId: String? = nil) async -> (imported: [ImportedTransactionSummary], skipped: Int, completeness: ImportCompleteness) {
+    static func refreshAndImportTransactions(modelContext: ModelContext, profileId: String) async -> (imported: [ImportedTransactionSummary], skipped: Int, completeness: ImportCompleteness) {
         switch await importAccountsAndTransactions(
             modelContext: modelContext,
             mode: .incrementalRefresh,
@@ -1300,7 +1303,7 @@ extension EnableBankingService {
     }
 
     /// Solde affiché d'un livret manuel : solde de référence + mouvements (versements − retraits) après la date de référence.
-    static func computedBalanceForManualLivret(account: Account, modelContext: ModelContext) -> Double {
+    static func computedBalanceForManualLivret(account: Account, modelContext: ModelContext, profileId ownerId: UUID? = nil) -> Double {
         let accountId = account.id
         let asOf = account.manualBalanceAsOfDate ?? .distantPast
         var descriptor = FetchDescriptor<Transaction>(
@@ -1318,7 +1321,7 @@ extension EnableBankingService {
         byLabelDesc.fetchLimit = 2000
         let byLabel = ((try? modelContext.fetch(byLabelDesc)) ?? []).filter { tx in
             let text = "\(tx.merchant) \(tx.note)"
-            return Transaction.isTransferToLivret(text: text) || Transaction.isTransferFromLivret(text: text)
+            return Transaction.isLivretTransfer(text: text, profileId: ownerId)
         }
         var seen = Set(linked.map(\.id))
         var allTx: [Transaction] = linked
@@ -1335,7 +1338,7 @@ extension EnableBankingService {
     }
 
     @MainActor
-    static func syncManualLivretCredits(modelContext: ModelContext, targetLivretId: UUID? = nil) {
+    static func syncManualLivretCredits(modelContext: ModelContext, targetLivretId: UUID? = nil, profileId ownerId: UUID? = nil) {
         let allAccounts = (try? modelContext.fetch(FetchDescriptor<Account>())) ?? []
         let currentAccountIds = Set(allAccounts.filter { !$0.isSavings }.map(\.id))
         var didChange = false
@@ -1349,11 +1352,11 @@ extension EnableBankingService {
         let linkedTxs = (try? modelContext.fetch(linkedDescriptor)) ?? []
         for tx in linkedTxs {
             let text = "\(tx.merchant) \(tx.note)"
-            if tx.creditedToManualAccountId != nil && !Transaction.isTransferToLivret(text: text) {
+            if tx.creditedToManualAccountId != nil && !Transaction.isTransferToLivret(text: text, profileId: ownerId) {
                 tx.creditedToManualAccountId = nil
                 didChange = true
             }
-            if tx.debitedFromManualAccountId != nil && !Transaction.isTransferFromLivret(text: text) {
+            if tx.debitedFromManualAccountId != nil && !Transaction.isTransferFromLivret(text: text, profileId: ownerId) {
                 tx.debitedFromManualAccountId = nil
                 didChange = true
             }
@@ -1362,7 +1365,8 @@ extension EnableBankingService {
         if applyPendingLivretTransfers(
             modelContext: modelContext,
             currentAccountIds: currentAccountIds,
-            targetLivretId: targetLivretId
+            targetLivretId: targetLivretId,
+            profileId: ownerId
         ) {
             didChange = true
         }
@@ -1388,7 +1392,8 @@ extension EnableBankingService {
         modelContext: ModelContext,
         currentAccountIds: Set<UUID>,
         targetLivretId: UUID? = nil,
-        includingWithdrawals: Bool = true
+        includingWithdrawals: Bool = true,
+        profileId ownerId: UUID?
     ) -> Bool {
         let accounts = (try? modelContext.fetch(FetchDescriptor<Account>(sortBy: [SortDescriptor(\.sortOrder)]))) ?? []
         guard let livret = findManualLivret(in: accounts, targetId: targetLivretId) else { return false }
@@ -1398,11 +1403,11 @@ extension EnableBankingService {
         for tx in allTxs {
             guard let accountId = tx.account?.id, currentAccountIds.contains(accountId) else { continue }
             if tx.type == .expense, tx.creditedToManualAccountId == nil,
-               Transaction.isTransferToLivret(text: "\(tx.merchant) \(tx.note)") {
+               Transaction.isTransferToLivret(text: "\(tx.merchant) \(tx.note)", profileId: ownerId) {
                 tx.creditedToManualAccountId = livret.id
                 didChange = true
             } else if includingWithdrawals, tx.type == .income, tx.debitedFromManualAccountId == nil,
-                      Transaction.isTransferFromLivret(text: "\(tx.merchant) \(tx.note)") {
+                      Transaction.isTransferFromLivret(text: "\(tx.merchant) \(tx.note)", profileId: ownerId) {
                 tx.debitedFromManualAccountId = livret.id
                 didChange = true
             }
@@ -1410,13 +1415,13 @@ extension EnableBankingService {
         return didChange
     }
 
-    private static func applyTransferToManualLivretAIfNeeded(transaction: Transaction, linkedAccount: Account?, modelContext: ModelContext, targetLivretId: UUID? = nil) {
+    private static func applyTransferToManualLivretAIfNeeded(transaction: Transaction, linkedAccount: Account?, modelContext: ModelContext, targetLivretId: UUID? = nil, profileId ownerId: UUID?) {
         guard transaction.type == .expense,
               transaction.creditedToManualAccountId == nil,
               let fromAccount = linkedAccount,
               !fromAccount.isSavings else { return }
         let text = "\(transaction.merchant) \(transaction.note)"
-        guard Transaction.isTransferToLivret(text: text) else { return }
+        guard Transaction.isTransferToLivret(text: text, profileId: ownerId) else { return }
         let allAccounts = (try? modelContext.fetch(FetchDescriptor<Account>(sortBy: [SortDescriptor(\.sortOrder)]))) ?? []
         guard let livret = findManualLivret(in: allAccounts, targetId: targetLivretId) else { return }
         if let asOf = livret.manualBalanceAsOfDate, transaction.date < asOf {
@@ -1550,10 +1555,11 @@ extension EnableBankingService {
             let list = account.transactions.sorted { $0.date > $1.date }
             var seenHeuristic: [String: Transaction] = [:]
             var seenFuzzy: [String: Transaction] = [:]
+            let ownerId = profileId.flatMap(UUID.init(uuidString:))
             var toDelete: [Transaction] = []   // collecter d'abord pour appliquer le garde-fou
             for tx in list {
                 let textToCheck = "\(tx.merchant) \(tx.note)"
-                let isLivret = Transaction.isTransferToLivret(text: textToCheck) || Transaction.isTransferFromLivret(text: textToCheck)
+                let isLivret = Transaction.isLivretTransfer(text: textToCheck, profileId: ownerId)
 
                 let hKey = normalizedHeuristicDedupeKey(tx)
                 if !isLivret, seenHeuristic[hKey] != nil {
@@ -1597,6 +1603,7 @@ extension EnableBankingService {
     private static let duplicateFreeMemo = StoreMemo<ObjectIdentifier, Int>()
 
     static func removeGlobalDuplicateTransactions(modelContext: ModelContext, limit: Int = 10_000, profileId: String? = nil) {
+        let ownerId = profileId.flatMap(UUID.init(uuidString:))
         let memoKey = ObjectIdentifier(modelContext.container)
         if let checked = duplicateFreeMemo.value(for: memoKey, in: modelContext), checked >= limit { return }
         var descriptor = FetchDescriptor<Transaction>(
@@ -1634,7 +1641,7 @@ extension EnableBankingService {
         var seenHeuristic: [String: Transaction] = [:]
         for tx in remaining {
             let textToCheck = "\(tx.merchant) \(tx.note)"
-            let isLivret = Transaction.isTransferToLivret(text: textToCheck) || Transaction.isTransferFromLivret(text: textToCheck)
+            let isLivret = Transaction.isLivretTransfer(text: textToCheck, profileId: ownerId)
             
             let key = normalizedHeuristicDedupeKey(tx)
             if !isLivret, seenHeuristic[key] != nil {
@@ -1652,7 +1659,7 @@ extension EnableBankingService {
         var seenBankRef: [String: Transaction] = [:]
         for tx in afterHeuristic {
             let textToCheck = "\(tx.merchant) \(tx.note)"
-            let isLivret = Transaction.isTransferToLivret(text: textToCheck) || Transaction.isTransferFromLivret(text: textToCheck)
+            let isLivret = Transaction.isLivretTransfer(text: textToCheck, profileId: ownerId)
             guard !isLivret else { continue }
             
             guard let fid = tx.finaryTransactionId else { continue }
@@ -1681,7 +1688,7 @@ extension EnableBankingService {
         var seenCrossAccount: [String: Transaction] = [:]
         for tx in stillRemaining {
             let textToCheck = "\(tx.merchant) \(tx.note)"
-            let isLivret = Transaction.isTransferToLivret(text: textToCheck) || Transaction.isTransferFromLivret(text: textToCheck)
+            let isLivret = Transaction.isLivretTransfer(text: textToCheck, profileId: ownerId)
             guard !isLivret else { continue }
 
             let key = crossAccountDedupeKey(tx)

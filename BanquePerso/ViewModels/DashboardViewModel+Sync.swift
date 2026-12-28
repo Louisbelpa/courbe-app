@@ -322,7 +322,7 @@ extension DashboardViewModel {
 
         // Nettoyer les doublons potentiels créés pendant le sync (PDNG Boursorama)
         if totalImported > 0 {
-            services.banking.removeGlobalDuplicateTransactions(modelContext: context)
+            services.banking.removeGlobalDuplicateTransactions(modelContext: context, profileId: pid)
             context.safeSave(origin: "autoSyncIfNeeded")
         }
 
@@ -437,7 +437,7 @@ enum ProfileFullSyncCoordinator {
     /// Après import EB en arrière-plan : livrets manuels, solde API en UserDefaults, save SwiftData.
     @MainActor
     static func runBackgroundPostImport(profileId: UUID, modelContext: ModelContext, transactionsAreFresh: Bool) async {
-        EnableBankingService.syncManualLivretCredits(modelContext: modelContext)
+        EnableBankingService.syncManualLivretCredits(modelContext: modelContext, profileId: profileId)
         let accDescriptor = FetchDescriptor<Account>(sortBy: [SortDescriptor(\Account.sortOrder)])
         let accounts = (try? modelContext.fetch(accDescriptor)) ?? []
         await persistApiBalanceForProfile(
