@@ -102,7 +102,10 @@ final class ProfileIsolationTests: XCTestCase {
             previous.mainContext.insert(ProjetTache(periode: "Janvier", texte: "Visite"))
             try previous.mainContext.save()
         }
-        let context = ProfileManager.makeContainer(storeFile: url).mainContext
+        // Le conteneur doit rester en vie : un contexte seul ne le retient pas et la lecture planterait.
+        let container = ProfileManager.makeContainer(storeFile: url)
+        defer { withExtendedLifetime(container) {} }
+        let context = container.mainContext
         XCTAssertEqual(try context.fetch(FetchDescriptor<Transaction>()).map(\.merchant), ["Ancienne"])
         XCTAssertEqual(try context.fetchCount(FetchDescriptor<SavingsGoal>()), 1)
         XCTAssertEqual(try context.fetchCount(FetchDescriptor<ProjetTache>()), 1)
