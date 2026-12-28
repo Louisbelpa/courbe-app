@@ -298,6 +298,7 @@ struct ScreenshotPage: View {
         case "bilan": AnnualSummaryView()
         case "statistiques": ChartsView()
         case "detecter": RecurrenceDetectorView()
+        case "projet": ProjetRootView(profileId: profile.id)
         default:
             if let account = accounts.first { AccountTransactionsView(account: account) }
         }

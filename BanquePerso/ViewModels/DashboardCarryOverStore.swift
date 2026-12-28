@@ -189,22 +189,29 @@ final class DashboardCarryOverStore {
         let now = Date()
 
         // Relevés réels du solde ; sans relevé, le solde actuel sert de référence.
-        let journal = BankBalanceJournal.entries(profileId: profileId)
+        var journal = BankBalanceJournal.entries(profileId: profileId)
+        // La recherche binaire exige un ordre chronologique (garanti par `record`, pas forcément par un import).
+        if !zip(journal, journal.dropFirst()).allSatisfy({ $0.date <= $1.date }) {
+            journal.sort { $0.date < $1.date }
+        }
         let anchors = journal.isEmpty ? [BankBalanceJournal.Entry(date: now, balance: currentBalance)] : journal
+        // Jours des relevés, calculés une fois (le journal est trié du plus ancien au plus récent).
+        let anchorDays = anchors.map { cal.startOfDay(for: $0.date) }
 
         // Pour chaque période : jour du salaire puis relevé le plus proche de la veille du salaire.
         struct Plan { let start: Date; let salaryDay: Date; let salary: Double; let anchor: BankBalanceJournal.Entry; let distance: Int }
         let plans: [Plan] = starts.map { start in
             let salary = detectSalaryAtStart(context: context, periodStart: start, defaultsProfileId: defaultsProfileId)
             let salaryDay = cal.startOfDay(for: salary.firstDate ?? start)
-            let best = anchors.map { ($0, Self.anchorDistanceDays(anchor: $0.date, salaryDay: salaryDay)) }
-                .min { $0.1 < $1.1 }!
-            return Plan(start: start, salaryDay: salaryDay, salary: salary.total, anchor: best.0, distance: best.1)
+            let best = Self.nearestAnchorIndex(anchorDays: anchorDays, salaryDay: salaryDay)
+            return Plan(start: start, salaryDay: salaryDay, salary: salary.total, anchor: anchors[best.index], distance: best.distance)
         }
 
-        // Une seule lecture : opérations passées des comptes courants couvrant tous les intervalles.
+        // Une seule lecture : opérations passées des comptes courants couvrant tous les intervalles,
+        // agrégées par jour (un seul `startOfDay` par opération) puis sommées par recherche binaire.
         let since = plans.map { min($0.salaryDay, cal.startOfDay(for: $0.anchor.date)) }.min() ?? ps
         let booked = bookedCurrentAccountTransactions(context: context, since: since, currentAccounts: currentAccounts)
+        let daily = DailyNet(transactions: booked, calendar: cal)
         // Historique incomplet (synchro qui ne remonte pas assez loin) : pas de valeur plutôt qu'une valeur fausse.
         let earliestKnown = earliestTransactionDate(context: context)
 
@@ -220,15 +227,11 @@ final class DashboardCarryOverStore {
             // Solde la veille du salaire = relevé corrigé des opérations entre les deux.
             let correction: Double
             if anchorDay >= plan.salaryDay {
-                correction = Self.net(booked.filter {
-                    let d = cal.startOfDay(for: $0.date)
-                    return d >= plan.salaryDay && d <= anchorDay
-                })
+                // Jours de salaryDay à anchorDay inclus.
+                correction = daily.sum(fromDay: plan.salaryDay, includingFrom: true, toDay: anchorDay, includingTo: true)
             } else {
-                correction = -Self.net(booked.filter {
-                    let d = cal.startOfDay(for: $0.date)
-                    return d > anchorDay && d < plan.salaryDay
-                })
+                // Jours strictement entre anchorDay et salaryDay.
+                correction = -daily.sum(fromDay: anchorDay, includingFrom: false, toDay: plan.salaryDay, includingTo: false)
             }
             let breakdown = Breakdown(
                 balanceAtComputation: plan.anchor.balance,
@@ -275,8 +278,73 @@ final class DashboardCarryOverStore {
         return days >= 0 ? days : -days
     }
 
-    private static func net(_ transactions: [Transaction]) -> Double {
-        transactions.reduce(0) { $0 + ($1.type == .income ? $1.amount : -$1.amount) }
+    /// Relevé le plus proche de la veille du salaire, par recherche binaire dans les jours triés.
+    /// À distance égale, le relevé le plus ancien l'emporte (même choix que l'ancien parcours linéaire).
+    static func nearestAnchorIndex(anchorDays: [Date], salaryDay: Date) -> (index: Int, distance: Int) {
+        precondition(!anchorDays.isEmpty)
+        let cal = Calendar.current
+        let eve = cal.startOfDay(for: cal.date(byAdding: .day, value: -1, to: salaryDay) ?? salaryDay)
+        // Premier relevé daté de la veille ou après.
+        let after = lowerBound(anchorDays, eve)
+        var best: (index: Int, distance: Int)?
+        if after > 0 {
+            // Dernier jour avant la veille : on prend son premier relevé.
+            let first = lowerBound(anchorDays, anchorDays[after - 1])
+            best = (first, anchorDistanceDays(anchor: anchorDays[first], salaryDay: salaryDay))
+        }
+        if after < anchorDays.count {
+            let d = anchorDistanceDays(anchor: anchorDays[after], salaryDay: salaryDay)
+            if best == nil || d < best!.distance { best = (after, d) }
+        }
+        return best!
+    }
+
+    /// Premier indice dont la date est ≥ `value` (tableau trié croissant).
+    nonisolated private static func lowerBound(_ sorted: [Date], _ value: Date) -> Int {
+        var lo = 0, hi = sorted.count
+        while lo < hi {
+            let mid = (lo + hi) / 2
+            if sorted[mid] < value { lo = mid + 1 } else { hi = mid }
+        }
+        return lo
+    }
+
+    /// Net des opérations agrégé par jour, avec sommes cumulées pour des totaux par intervalle en O(log n).
+    private struct DailyNet {
+        /// Jours (startOfDay) triés, sans doublon.
+        private let days: [Date]
+        /// `prefix[k]` = net des jours `days[0..<k]`.
+        private let prefix: [Double]
+
+        init(transactions: [Transaction], calendar cal: Calendar) {
+            var byDay: [Date: Double] = [:]
+            for tx in transactions {
+                byDay[cal.startOfDay(for: tx.date), default: 0] += tx.type == .income ? tx.amount : -tx.amount
+            }
+            let sortedDays = byDay.keys.sorted()
+            var sums = [0.0]
+            sums.reserveCapacity(sortedDays.count + 1)
+            for d in sortedDays { sums.append(sums[sums.count - 1] + (byDay[d] ?? 0)) }
+            days = sortedDays
+            prefix = sums
+        }
+
+        func sum(fromDay from: Date, includingFrom: Bool, toDay to: Date, includingTo: Bool) -> Double {
+            let lo = includingFrom ? DashboardCarryOverStore.lowerBound(days, from) : Self.upperBound(days, from)
+            let hi = includingTo ? Self.upperBound(days, to) : DashboardCarryOverStore.lowerBound(days, to)
+            guard hi > lo else { return 0 }
+            return prefix[hi] - prefix[lo]
+        }
+
+        /// Premier indice dont la date est > `value`.
+        private static func upperBound(_ sorted: [Date], _ value: Date) -> Int {
+            var lo = 0, hi = sorted.count
+            while lo < hi {
+                let mid = (lo + hi) / 2
+                if sorted[mid] <= value { lo = mid + 1 } else { hi = mid }
+            }
+            return lo
+        }
     }
 
     private func detectSalaryAtStart(
@@ -329,9 +397,10 @@ final class DashboardCarryOverStore {
         )
         descriptor.fetchLimit = 20000
         let all = (try? context.fetch(descriptor)) ?? []
-        let currentIds = Set(currentAccounts.map(\.id))
+        // Identifiants persistants : comparer `persistentModelID` ne charge pas les attributs de chaque compte.
+        let currentIds = Set(currentAccounts.map(\.persistentModelID))
         return all.filter { tx in
-            guard let acc = tx.account, currentIds.contains(acc.id) else { return false }
+            guard let acc = tx.account, currentIds.contains(acc.persistentModelID) else { return false }
             return !tx.isPendingBankBooking
         }
     }

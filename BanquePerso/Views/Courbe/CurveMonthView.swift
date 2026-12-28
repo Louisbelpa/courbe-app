@@ -336,9 +336,18 @@ struct CurveMonthView<Notices: View>: View {
                     navigationState.selectedTab = CurveTab.analysis
                 }
                 upcomingCard(timeline)
+                if showsProject { CurveProjectCard(profile: profile, isMasked: prefs.maskAmounts) }
             }
             recentCard(timeline)
         }
+    }
+
+    private var showsProject: Bool {
+        #if DEBUG
+        // Captures d'écran automatiques.
+        if UserDefaults.standard.bool(forKey: "courbeProjet") { return true }
+        #endif
+        return profile.showProjetImmo
     }
 
     /// Même montant que la carte « Après charges » de l'accueil classique.
@@ -732,5 +741,42 @@ private struct WhatIfSheet: View {
         .tint(CurvePalette.ink)
         .padding(CurvePalette.margin)
         .frame(maxHeight: .infinity, alignment: .top)
+    }
+}
+
+// MARK: - Projet immo
+
+/// Accès au module « Projet immo & épargne », si le profil l'affiche sur l'accueil.
+private struct CurveProjectCard: View {
+    let profile: UserProfile
+    let isMasked: Bool
+
+    @State private var apercu: ProjetApercu?
+    @Environment(\.modelContext) private var modelContext
+    @Environment(AppEventBus.self) private var appEventBus
+
+    var body: some View {
+        NavigationLink {
+            ProjetRootView(profileId: profile.id).toolbarVisibility(.visible, for: .navigationBar)
+        } label: {
+            CurveCard {
+                CurveCardTitle(text: "Projet immo", showsChevron: true)
+                if let apercu {
+                    Text(ProjetFormat.euros(apercu.disponible))
+                        .font(.title2.weight(.bold))
+                        .monospacedDigit()
+                        .foregroundStyle(CurvePalette.ink)
+                        .blur(radius: isMasked ? 10 : 0)
+                    Text("disponibles en \(apercu.horizon.libelle)" + (apercu.aFaire > 0 ? " · \(apercu.aFaire) à faire" : ""))
+                        .font(.subheadline)
+                        .foregroundStyle(CurvePalette.dim)
+                        .padding(.bottom, 4)
+                }
+            }
+        }
+        .buttonStyle(.plain)
+        // Au retour du module et après un import.
+        .onAppear { apercu = ProjetApercu.charger(context: modelContext) }
+        .onChange(of: appEventBus.transactionsChangedToken) { apercu = ProjetApercu.charger(context: modelContext) }
     }
 }

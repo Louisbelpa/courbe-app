@@ -12,6 +12,7 @@ struct ProfileEditorView: View {
     @State private var showBourse: Bool = true
     @State private var showEpargne: Bool = true
     @State private var showFinanceAssistant: Bool = true
+    @State private var showProjetImmo: Bool = false
     @State private var savingsGoalPercent: Int = 0
     @State private var salaryPeriodAnchorProfileId: UUID?
 
@@ -157,6 +158,9 @@ struct ProfileEditorView: View {
                         Toggle(isOn: $showFinanceAssistant) {
                             Label("Assistant vocal", systemImage: "bubble.left.and.bubble.right.fill")
                         }
+                        Toggle(isOn: $showProjetImmo) {
+                            Label("Projet immo sur l'accueil", systemImage: "house.and.flag.fill")
+                        }
                     }
 
                     if !anchorableProfiles.isEmpty {
@@ -199,6 +203,7 @@ struct ProfileEditorView: View {
                     showBourse = p.showBourse
                     showEpargne = p.showEpargne
                     showFinanceAssistant = p.showFinanceAssistant
+                    showProjetImmo = p.showProjetImmo
                     savingsGoalPercent = p.savingsGoalPercent
                     salaryPeriodAnchorProfileId = p.salaryPeriodAnchorProfileId
                 }
@@ -217,6 +222,7 @@ struct ProfileEditorView: View {
             existing.showBourse = showBourse
             existing.showEpargne = showEpargne
             existing.showFinanceAssistant = showFinanceAssistant
+            existing.showProjetImmo = showProjetImmo
             existing.savingsGoalPercent = savingsGoalPercent
             existing.salaryPeriodAnchorProfileId = salaryPeriodAnchorProfileId
             profileManager.updateProfile(existing)
@@ -231,6 +237,7 @@ struct ProfileEditorView: View {
                 showBourse: showBourse,
                 showEpargne: showEpargne,
                 showFinanceAssistant: showFinanceAssistant,
+                showProjetImmo: showProjetImmo,
                 savingsGoalPercent: savingsGoalPercent,
                 salaryPeriodAnchorProfileId: salaryPeriodAnchorProfileId
             )

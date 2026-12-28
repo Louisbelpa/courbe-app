@@ -35,6 +35,16 @@ struct ToolsDataSettingsView: View {
             // MARK: - Outils
             Section {
                 NavigationLink {
+                    ProjetRootView()
+                } label: {
+                    HStack {
+                        settingIcon("house.and.flag.fill", color: AppDesign.settingsGold)
+                        Text("Projet immo & \u{00E9}pargne")
+                            .font(AppTypography.rowTitle)
+                            .foregroundStyle(AppDesign.titleColor)
+                    }
+                }
+                NavigationLink {
                     SavingsGoalsView()
                 } label: {
                     HStack {
@@ -247,6 +257,7 @@ struct ToolsDataSettingsView: View {
                 lines.append("\(preview.profileCount) profils : \(names)")
             }
             lines.append("\(preview.totalTransactions) transactions")
+            if let projet = preview.projet { lines.append(projet) }
             if let date = preview.exportDate {
                 let df = DateFormatter()
                 df.locale = Locale(identifier: "fr_FR")

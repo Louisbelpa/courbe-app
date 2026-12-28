@@ -12,6 +12,7 @@ func makeEmptyContainer() throws -> ModelContainer {
             FinaryAccount.self, AutoCategorizationRule.self,
             PortfolioSnapshot.self, EpargneSnapshot.self,
             ManualInvestmentAccount.self, ManualInvestmentPosition.self, SavingsGoal.self,
+            ProjetLigneBudget.self, ProjetMouvementEpargne.self, ProjetReglages.self, ProjetTache.self,
         configurations: ModelConfiguration(isStoredInMemoryOnly: true)
     )
 }

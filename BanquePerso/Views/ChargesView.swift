@@ -1306,7 +1306,6 @@ extension ChargesView {
             }
             curveShortcut("Coût annuel", icon: "eurosign.circle") { SubscriptionsOverviewView(accentTheme: accentTheme) }
             curveShortcut("Détecter", icon: "wand.and.stars") { RecurrenceDetectorView() }
-            curveShortcut("Partage", icon: "person.2") { SharedAccountView(profile: profileManager.activeProfile) }
         }
         .dynamicTypeSize(...DynamicTypeSize.xxLarge)
     }

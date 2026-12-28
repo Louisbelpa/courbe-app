@@ -21,6 +21,39 @@ enum BackupService {
         let savingsGoals: [SavingsGoalBackup]?
         /// Snapshots « Mon épargne » (évolution dans le temps). Absent des anciennes sauvegardes.
         let epargneSnapshots: [EpargneSnapshotBackup]?
+        /// Module « Projet immo & épargne ». Absent des anciennes sauvegardes.
+        var projet: ProjetBackup? = nil
+    }
+
+    struct ProjetBackup: Codable {
+        struct Ligne: Codable {
+            let id: String
+            let scenario: String
+            let bloc: String
+            let sens: String
+            let poste: String
+            let montant: Double
+            let ordre: Int
+        }
+        struct Mouvement: Codable {
+            let id: String
+            let moisCode: Int
+            let compte: String
+            let montant: Double
+            let libelle: String
+        }
+        struct Tache: Codable {
+            let id: String
+            let periode: String
+            let texte: String
+            let faite: Bool
+            let ordre: Int
+        }
+        let parametres: ProjetParametres
+        let seedVersion: Int
+        let lignes: [Ligne]
+        let mouvements: [Mouvement]
+        let taches: [Tache]
     }
 
     /// Export SwiftData d'un profil (même charge utile que l’ancien JSON v1).
@@ -283,8 +316,9 @@ enum BackupService {
             let epargneSnapshots = try context.fetch(FetchDescriptor<EpargneSnapshot>())
             let manualAccounts = try context.fetch(FetchDescriptor<ManualInvestmentAccount>())
             let savingsGoals = try context.fetch(FetchDescriptor<SavingsGoal>())
+            let projet = try projetBackup(from: context)
 
-            return BackupData(
+            var data = BackupData(
                 version: 2,
                 exportDate: .now,
                 transactions: transactions.map { tx in
@@ -420,6 +454,76 @@ enum BackupService {
                     EpargneSnapshotBackup(date: es.date, total: es.total)
                 }
             )
+            data.projet = projet
+            return data
+    }
+
+    /// Export du module Projet immo (nil s'il n'a jamais été ouvert sur ce profil, ou n'a que les chiffres d'exemple).
+    static func projetBackup(from context: ModelContext) throws -> ProjetBackup? {
+        guard let reglages = try context.fetch(FetchDescriptor<ProjetReglages>()).first,
+              reglages.seedVersion != ProjetSeed.exemple else { return nil }
+        let lignes = try context.fetch(FetchDescriptor<ProjetLigneBudget>())
+        let mouvements = try context.fetch(FetchDescriptor<ProjetMouvementEpargne>())
+        let taches = try context.fetch(FetchDescriptor<ProjetTache>())
+        return ProjetBackup(
+            parametres: reglages.parametres,
+            seedVersion: reglages.seedVersion,
+            lignes: lignes.map {
+                .init(id: $0.id.uuidString, scenario: $0.scenarioRaw, bloc: $0.blocRaw, sens: $0.sensRaw,
+                      poste: $0.poste, montant: $0.montant, ordre: $0.ordre)
+            },
+            mouvements: mouvements.map {
+                .init(id: $0.id.uuidString, moisCode: $0.moisCode, compte: $0.compte, montant: $0.montant, libelle: $0.libelle)
+            },
+            taches: taches.map {
+                .init(id: $0.id.uuidString, periode: $0.periode, texte: $0.texte, faite: $0.faite, ordre: $0.ordre)
+            }
+        )
+    }
+
+    /// Restaure le module Projet immo, sauf si le profil cible a déjà le sien (les chiffres d'exemple sont remplacés).
+    /// - Returns: `false` si rien n'a été importé.
+    @discardableResult
+    static func importProjet(_ backup: ProjetBackup, into context: ModelContext) -> Bool {
+        do {
+            let existants = try context.fetch(FetchDescriptor<ProjetReglages>())
+            guard existants.allSatisfy({ $0.seedVersion == ProjetSeed.exemple }) else { return false }
+            if !existants.isEmpty {
+                existants.forEach { context.delete($0) }
+                try context.fetch(FetchDescriptor<ProjetLigneBudget>()).forEach { context.delete($0) }
+                try context.fetch(FetchDescriptor<ProjetMouvementEpargne>()).forEach { context.delete($0) }
+                try context.fetch(FetchDescriptor<ProjetTache>()).forEach { context.delete($0) }
+            }
+        } catch {
+            AppLogger.data.error("importProjet: lecture impossible — \(error.localizedDescription)")
+            return false
+        }
+        context.insert(ProjetReglages(parametres: backup.parametres, seedVersion: backup.seedVersion))
+        let anciens = ProjetBloc.correspondance(
+            blocs: backup.lignes.sorted { $0.ordre < $1.ordre }.map(\.bloc), parametres: backup.parametres
+        )
+        for l in backup.lignes {
+            let ligne = ProjetLigneBudget(
+                id: UUID(uuidString: l.id) ?? UUID(),
+                scenario: ProjetScenario(rawValue: l.scenario) ?? .sansEnfant,
+                bloc: ProjetBloc(rawValue: l.bloc) ?? anciens[l.bloc] ?? .commun,
+                sens: ProjetSens(rawValue: l.sens) ?? .sortie,
+                poste: l.poste, montant: l.montant, ordre: l.ordre
+            )
+            context.insert(ligne)
+        }
+        for m in backup.mouvements {
+            context.insert(ProjetMouvementEpargne(
+                id: UUID(uuidString: m.id) ?? UUID(), mois: YearMonth(code: m.moisCode),
+                compte: m.compte, montant: m.montant, libelle: m.libelle
+            ))
+        }
+        for t in backup.taches {
+            context.insert(ProjetTache(
+                id: UUID(uuidString: t.id) ?? UUID(), periode: t.periode, texte: t.texte, faite: t.faite, ordre: t.ordre
+            ))
+        }
+        return true
     }
 
     @MainActor
@@ -552,6 +656,7 @@ enum BackupService {
                     showBourse: bp.showBourse,
                     showEpargne: bp.showEpargne,
                     showFinanceAssistant: bp.showFinanceAssistant,
+                    showProjetImmo: bp.showProjetImmo,
                     savingsGoalPercent: bp.savingsGoalPercent,
                     salaryPeriodAnchorProfileId: bp.salaryPeriodAnchorProfileId
                 )
@@ -707,6 +812,10 @@ enum BackupService {
         deleteAll(ManualInvestmentAccount.self)
         deleteAll(ManualInvestmentPosition.self)
         deleteAll(SavingsGoal.self)
+        deleteAll(ProjetLigneBudget.self)
+        deleteAll(ProjetMouvementEpargne.self)
+        deleteAll(ProjetReglages.self)
+        deleteAll(ProjetTache.self)
         context.safeSave(origin: "clearAllModelData")
     }
 
@@ -965,6 +1074,11 @@ enum BackupService {
                 result.savingsGoalsImported += 1
             }
 
+            // 9. Projet immo & épargne
+            if let projet = backup.projet, importProjet(projet, into: context) {
+                result.projetsImported += 1
+            }
+
             try context.save()
             AppLogger.data.info("Import JSON terminé : \(result.summary)")
             return .success(result)
@@ -1000,6 +1114,16 @@ enum BackupService {
         let profileNames: [String]
         let totalTransactions: Int
         let exportDate: Date?
+        /// Contenu du module Projet immo, ex. « Projet immo : 40 lignes de budget, 25 mouvements, 20 tâches ». `nil` s'il n'y est pas.
+        var projet: String?
+    }
+
+    /// Module Projet immo d'un ou plusieurs profils d'une sauvegarde.
+    private static func projetSummary(_ stores: [[String: Any]]) -> String? {
+        let projets = stores.compactMap { $0["projet"] as? [String: Any] }
+        guard !projets.isEmpty else { return nil }
+        func count(_ key: String) -> Int { projets.reduce(0) { $0 + (($1[key] as? [Any])?.count ?? 0) } }
+        return "Projet immo : \(count("lignes")) lignes de budget, \(count("mouvements")) mouvements, \(count("taches")) tâches"
     }
 
     /// Lit le contenu minimal d'un JSON de backup pour afficher un aperçu avant confirmation.
@@ -1019,11 +1143,13 @@ enum BackupService {
                 return sum + txs.count
             }
             return BackupPreview(profileCount: profiles.count, profileNames: names,
-                                 totalTransactions: txCount, exportDate: exportDate)
+                                 totalTransactions: txCount, exportDate: exportDate,
+                                 projet: projetSummary(stores.compactMap { $0["store"] as? [String: Any] }))
         }
         // Format v1/v2 mono-profil
         if let txs = obj["transactions"] as? [Any] {
-            return BackupPreview(profileCount: 1, profileNames: [], totalTransactions: txs.count, exportDate: exportDate)
+            return BackupPreview(profileCount: 1, profileNames: [], totalTransactions: txs.count, exportDate: exportDate,
+                                 projet: projetSummary([obj]))
         }
         return nil
     }
@@ -1038,6 +1164,7 @@ enum BackupService {
         var epargneSnapshotsImported = 0
         var manualAccountsImported = 0
         var savingsGoalsImported = 0
+        var projetsImported = 0
         /// > 0 seulement après une restauration v2 ; utilisé pour le libellé récapitulatif.
         var profilesRestored: Int = 0
 
@@ -1051,10 +1178,11 @@ enum BackupService {
             epargneSnapshotsImported += other.epargneSnapshotsImported
             manualAccountsImported += other.manualAccountsImported
             savingsGoalsImported += other.savingsGoalsImported
+            projetsImported += other.projetsImported
         }
 
         var summary: String {
-            let parts = "\(transactionsImported) transactions, \(accountsImported) comptes, \(categoriesImported) catégories, \(rulesImported) règles, \(finaryAccountsImported) comptes Finary, \(snapshotsImported) snapshots portefeuille, \(epargneSnapshotsImported) snapshots épargne, \(manualAccountsImported) comptes manuels, \(savingsGoalsImported) objectifs"
+            let parts = "\(transactionsImported) transactions, \(accountsImported) comptes, \(categoriesImported) catégories, \(rulesImported) règles, \(finaryAccountsImported) comptes Finary, \(snapshotsImported) snapshots portefeuille, \(epargneSnapshotsImported) snapshots épargne, \(manualAccountsImported) comptes manuels, \(savingsGoalsImported) objectifs" + (projetsImported > 0 ? ", projet immo" : "")
             if profilesRestored > 1 {
                 return "\(profilesRestored) profils — \(parts)"
             }

@@ -101,6 +101,8 @@ jobs:
           shot 1-ouverture-milieu -courbeOuvertureEtape 0.4
           shot 1-ouverture-fin -courbeOuvertureEtape 1
           shot 1-mois
+          shot 1-mois-projet -courbeProjet YES -courbeDefilement 900
+          for onglet in 0 1 2 3 4 5; do shot "9-projet-$onglet" -courbePage projet -courbeOnglet $onglet; done
           shot 1-mois-reduit -courbeDefilement 700
           shot 1-mois-precedent -courbeMois 1
           shot 2-charges -courbeEcran 5
@@ -125,6 +127,7 @@ jobs:
           shot 6-analyse-solde-sombre -courbeEcran 1 -courbeOnglet 3
           shot 6-charge-sombre -courbeEcran 5 -courbeDetail YES
           shot 6-patrimoine-sombre -courbeEcran 2
+          shot 6-projet-sombre -courbePage projet
           shot 7-classique -curveDesign NO
           xcrun simctl ui "$SIM_ID" appearance light
           for theme in minuit bordeaux; do

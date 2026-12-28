@@ -403,4 +403,23 @@ final class DashboardCarryOverStoreTests: XCTestCase {
         let history = DashboardCarryOverStore.history(for: profileId)
         XCTAssertTrue(history.isEmpty, "clearPersisted should remove history")
     }
+
+    // MARK: - Relevé le plus proche (recherche binaire)
+
+    func testNearestAnchorIndex_MatchesLinearScan() {
+        let cal = Calendar.current
+        let base = cal.startOfDay(for: Date())
+        func day(_ n: Int) -> Date { cal.date(byAdding: .day, value: n, to: base)! }
+        // Plusieurs relevés le même jour, des trous, des relevés avant et après la veille du salaire.
+        let anchorDays = [0, 0, 3, 7, 7, 7, 12, 20, 20, 31].map(day)
+        for salaryOffset in -5...40 {
+            let salaryDay = day(salaryOffset)
+            let distances = anchorDays.map { DashboardCarryOverStore.anchorDistanceDays(anchor: $0, salaryDay: salaryDay) }
+            let minDistance = distances.min()!
+            let expectedIndex = distances.firstIndex(of: minDistance)!
+            let found = DashboardCarryOverStore.nearestAnchorIndex(anchorDays: anchorDays, salaryDay: salaryDay)
+            XCTAssertEqual(found.index, expectedIndex, "salaire J\(salaryOffset)")
+            XCTAssertEqual(found.distance, minDistance, "salaire J\(salaryOffset)")
+        }
+    }
 }

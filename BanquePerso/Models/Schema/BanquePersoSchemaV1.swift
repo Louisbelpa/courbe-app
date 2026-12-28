@@ -19,6 +19,10 @@ enum BanquePersoSchemaV1: VersionedSchema {
             ManualInvestmentAccount.self,
             ManualInvestmentPosition.self,
             SavingsGoal.self,
+            ProjetLigneBudget.self,
+            ProjetMouvementEpargne.self,
+            ProjetReglages.self,
+            ProjetTache.self,
         ]
     }
 }
@@ -39,6 +43,10 @@ enum BanquePersoSchemaV2: VersionedSchema {
             ManualInvestmentAccount.self,
             ManualInvestmentPosition.self,
             SavingsGoal.self,
+            ProjetLigneBudget.self,
+            ProjetMouvementEpargne.self,
+            ProjetReglages.self,
+            ProjetTache.self,
         ]
     }
 }

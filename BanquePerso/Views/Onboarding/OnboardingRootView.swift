@@ -254,6 +254,7 @@ struct OnboardingRootView: View {
             lines.append("\(preview.profileCount) profils : \(names)")
         }
         lines.append("\(preview.totalTransactions) transactions")
+        if let projet = preview.projet { lines.append(projet) }
         if let date = preview.exportDate {
             let df = DateFormatter()
             df.locale = Locale(identifier: "fr_FR")

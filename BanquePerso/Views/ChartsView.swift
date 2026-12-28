@@ -340,6 +340,12 @@ struct ChartsView: View {
             }
         }
         .task {
+            // Historique « Reliquat par mois » : recalculé ici seulement, pas à chaque rafraîchissement de l'Accueil.
+            DashboardViewModel.retainedViewModel(forProfileId: profile.id).refreshCarryOver(
+                context: modelContext,
+                defaultsProfileId: profileManager.salaryPeriodSourceProfileId(for: profileManager.activeProfile),
+                includeHistory: true
+            )
             guard chartSnapshots.isEmpty else {
                 isStatisticsDataReady = true
                 return

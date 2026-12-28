@@ -414,6 +414,9 @@ struct DashboardView: View {
                     epargneLastPeriodStart: $epargneLastPeriodStart,
                     epargneLastPeriodEnd: $epargneLastPeriodEnd
                 )
+                if profile.showProjetImmo {
+                    projetEntryPoint
+                }
                 statisticsEntryPoint
             } else {
                 DashboardSkeletonView(dashTheme: dashTheme)
@@ -801,6 +804,42 @@ struct DashboardView: View {
         withAnimation(.spring(response: 0.4, dampingFraction: 0.9)) {
             showFinanceAssistant = false
         }
+    }
+
+    // MARK: - Lien vers Projet immo
+
+    private var projetEntryPoint: some View {
+        NavigationLink {
+            ProjetRootView(profileId: profile.id)
+        } label: {
+            HStack(spacing: 12) {
+                ZStack {
+                    RoundedRectangle(cornerRadius: 10)
+                        .fill(AppDesign.emerald.opacity(0.12))
+                        .frame(width: 36, height: 36)
+                    Image(systemName: "house.and.flag.fill")
+                        .font(.system(size: 16, weight: .medium))
+                        .foregroundStyle(AppDesign.emerald)
+                }
+                VStack(alignment: .leading, spacing: 2) {
+                    Text("Projet immo & épargne")
+                        .font(.subheadline)
+                        .fontWeight(.medium)
+                        .foregroundStyle(AppDesign.titleColor)
+                    Text("Budget à deux, épargne, crédit, locatif")
+                        .font(.caption)
+                        .foregroundStyle(AppDesign.captionColor)
+                }
+                Spacer()
+                Image(systemName: "chevron.right")
+                    .font(.caption)
+                    .fontWeight(.semibold)
+                    .foregroundStyle(AppDesign.captionColor.opacity(0.5))
+            }
+            .padding(AppDesign.cardPadding)
+            .appCard()
+        }
+        .buttonStyle(.plain)
     }
 
     // MARK: - Lien vers Statistiques

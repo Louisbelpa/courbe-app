@@ -13,6 +13,8 @@ struct UserProfile: Codable, Identifiable, Hashable {
     var showBourse: Bool
     var showEpargne: Bool
     var showFinanceAssistant: Bool
+    /// Carte « Projet immo & épargne » sur l'Accueil (le module reste accessible depuis Réglages › Outils).
+    var showProjetImmo: Bool
     var savingsGoalPercent: Int
     /// Si non nil, les périodes « mois de salaire » suivent le jour enregistré pour ce profil (ex. compte joint → Perso).
     var salaryPeriodAnchorProfileId: UUID?
@@ -26,6 +28,7 @@ struct UserProfile: Codable, Identifiable, Hashable {
         showBourse: Bool = true,
         showEpargne: Bool = true,
         showFinanceAssistant: Bool = true,
+        showProjetImmo: Bool = false,
         savingsGoalPercent: Int = 0,
         salaryPeriodAnchorProfileId: UUID? = nil
     ) {
@@ -37,6 +40,7 @@ struct UserProfile: Codable, Identifiable, Hashable {
         self.showBourse = showBourse
         self.showEpargne = showEpargne
         self.showFinanceAssistant = showFinanceAssistant
+        self.showProjetImmo = showProjetImmo
         self.savingsGoalPercent = savingsGoalPercent
         self.salaryPeriodAnchorProfileId = salaryPeriodAnchorProfileId
     }
@@ -51,6 +55,7 @@ struct UserProfile: Codable, Identifiable, Hashable {
         showBourse = try c.decodeIfPresent(Bool.self, forKey: .showBourse) ?? true
         showEpargne = try c.decodeIfPresent(Bool.self, forKey: .showEpargne) ?? true
         showFinanceAssistant = try c.decodeIfPresent(Bool.self, forKey: .showFinanceAssistant) ?? true
+        showProjetImmo = try c.decodeIfPresent(Bool.self, forKey: .showProjetImmo) ?? false
         savingsGoalPercent = try c.decodeIfPresent(Int.self, forKey: .savingsGoalPercent) ?? 0
         salaryPeriodAnchorProfileId = try c.decodeIfPresent(UUID.self, forKey: .salaryPeriodAnchorProfileId)
     }
@@ -772,6 +777,10 @@ final class ProfileManager {
                     ManualInvestmentAccount.self,
                     ManualInvestmentPosition.self,
                     SavingsGoal.self,
+                    ProjetLigneBudget.self,
+                    ProjetMouvementEpargne.self,
+                    ProjetReglages.self,
+                    ProjetTache.self,
                 configurations: ModelConfiguration(url: storeFile)
             )
         } catch {
@@ -790,6 +799,10 @@ final class ProfileManager {
                     ManualInvestmentAccount.self,
                     ManualInvestmentPosition.self,
                     SavingsGoal.self,
+                    ProjetLigneBudget.self,
+                    ProjetMouvementEpargne.self,
+                    ProjetReglages.self,
+                    ProjetTache.self,
                 configurations: ModelConfiguration(url: storeFile)
             ) {
                 return retried
@@ -809,6 +822,10 @@ final class ProfileManager {
                     ManualInvestmentAccount.self,
                     ManualInvestmentPosition.self,
                     SavingsGoal.self,
+                    ProjetLigneBudget.self,
+                    ProjetMouvementEpargne.self,
+                    ProjetReglages.self,
+                    ProjetTache.self,
                 configurations: ModelConfiguration(url: storeFile)
             ) {
                 return recovered
@@ -819,6 +836,7 @@ final class ProfileManager {
                     for: Transaction.self, TransactionSplit.self, Category.self, Account.self, FinaryAccount.self,
                          AutoCategorizationRule.self, PortfolioSnapshot.self, EpargneSnapshot.self,
                          ManualInvestmentAccount.self, ManualInvestmentPosition.self, SavingsGoal.self,
+                         ProjetLigneBudget.self, ProjetMouvementEpargne.self, ProjetReglages.self, ProjetTache.self,
                     configurations: ModelConfiguration(isStoredInMemoryOnly: true)
                 )
             } catch {

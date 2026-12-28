@@ -7,6 +7,20 @@
 	objects = {
 
 /* Begin PBXBuildFile section */
+		C0BBE000000000000000B04E /* ProjetCalculsTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = C0BBE000000000000000B04D /* ProjetCalculsTests.swift */; };
+		C0BBE000000000000000B04C /* ProjetViewModel.swift in Sources */ = {isa = PBXBuildFile; fileRef = C0BBE000000000000000B04B /* ProjetViewModel.swift */; };
+		C0BBE000000000000000B04A /* ProjetImmo.swift in Sources */ = {isa = PBXBuildFile; fileRef = C0BBE000000000000000B049 /* ProjetImmo.swift */; };
+		C0BBE000000000000000B047 /* ProjetVueEnsembleView.swift in Sources */ = {isa = PBXBuildFile; fileRef = C0BBE000000000000000B046 /* ProjetVueEnsembleView.swift */; };
+		C0BBE000000000000000B045 /* ProjetSimulateursView.swift in Sources */ = {isa = PBXBuildFile; fileRef = C0BBE000000000000000B044 /* ProjetSimulateursView.swift */; };
+		C0BBE000000000000000B043 /* ProjetRootView.swift in Sources */ = {isa = PBXBuildFile; fileRef = C0BBE000000000000000B042 /* ProjetRootView.swift */; };
+		C0BBE000000000000000B041 /* ProjetEpargneView.swift in Sources */ = {isa = PBXBuildFile; fileRef = C0BBE000000000000000B040 /* ProjetEpargneView.swift */; };
+		C0BBE000000000000000B03F /* ProjetComponents.swift in Sources */ = {isa = PBXBuildFile; fileRef = C0BBE000000000000000B03E /* ProjetComponents.swift */; };
+		C0BBE000000000000000B03D /* ProjetBudgetView.swift in Sources */ = {isa = PBXBuildFile; fileRef = C0BBE000000000000000B03C /* ProjetBudgetView.swift */; };
+		C0BBE000000000000000B03B /* ProjetAFaireView.swift in Sources */ = {isa = PBXBuildFile; fileRef = C0BBE000000000000000B03A /* ProjetAFaireView.swift */; };
+		C0BBE000000000000000B038 /* ProjetSoldesReels.swift in Sources */ = {isa = PBXBuildFile; fileRef = C0BBE000000000000000B037 /* ProjetSoldesReels.swift */; };
+		C0BBE000000000000000B036 /* ProjetSeed.swift in Sources */ = {isa = PBXBuildFile; fileRef = C0BBE000000000000000B035 /* ProjetSeed.swift */; };
+		C0BBE000000000000000B034 /* ProjetNotifications.swift in Sources */ = {isa = PBXBuildFile; fileRef = C0BBE000000000000000B033 /* ProjetNotifications.swift */; };
+		C0BBE000000000000000B032 /* ProjetCalculs.swift in Sources */ = {isa = PBXBuildFile; fileRef = C0BBE000000000000000B031 /* ProjetCalculs.swift */; };
 		1C3FEA2DFEF25F7BAB63FEFD /* Category.swift in Sources */ = {isa = PBXBuildFile; fileRef = FF2F9F8B2EDF5F397736BA4B /* Category.swift */; };
 		21FB5586DB240CABC703A092 /* SalaryPeriod.swift in Sources */ = {isa = PBXBuildFile; fileRef = BCED1EF1C7CFC8C39DB67659 /* SalaryPeriod.swift */; };
 		3971B711D5AE46C1DC586300 /* Preview Assets.xcassets in Resources */ = {isa = PBXBuildFile; fileRef = 48C457137669E135616CCD17 /* Preview Assets.xcassets */; };
@@ -206,6 +220,20 @@
 /* End PBXContainerItemProxy section */
 
 /* Begin PBXFileReference section */
+		C0BBE000000000000000B04D /* ProjetCalculsTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ProjetCalculsTests.swift; sourceTree = "<group>"; };
+		C0BBE000000000000000B04B /* ProjetViewModel.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ProjetViewModel.swift; sourceTree = "<group>"; };
+		C0BBE000000000000000B049 /* ProjetImmo.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ProjetImmo.swift; sourceTree = "<group>"; };
+		C0BBE000000000000000B046 /* ProjetVueEnsembleView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ProjetVueEnsembleView.swift; sourceTree = "<group>"; };
+		C0BBE000000000000000B044 /* ProjetSimulateursView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ProjetSimulateursView.swift; sourceTree = "<group>"; };
+		C0BBE000000000000000B042 /* ProjetRootView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ProjetRootView.swift; sourceTree = "<group>"; };
+		C0BBE000000000000000B040 /* ProjetEpargneView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ProjetEpargneView.swift; sourceTree = "<group>"; };
+		C0BBE000000000000000B03E /* ProjetComponents.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ProjetComponents.swift; sourceTree = "<group>"; };
+		C0BBE000000000000000B03C /* ProjetBudgetView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ProjetBudgetView.swift; sourceTree = "<group>"; };
+		C0BBE000000000000000B03A /* ProjetAFaireView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ProjetAFaireView.swift; sourceTree = "<group>"; };
+		C0BBE000000000000000B037 /* ProjetSoldesReels.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ProjetSoldesReels.swift; sourceTree = "<group>"; };
+		C0BBE000000000000000B035 /* ProjetSeed.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ProjetSeed.swift; sourceTree = "<group>"; };
+		C0BBE000000000000000B033 /* ProjetNotifications.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ProjetNotifications.swift; sourceTree = "<group>"; };
+		C0BBE000000000000000B031 /* ProjetCalculs.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ProjetCalculs.swift; sourceTree = "<group>"; };
 		09158BBC2C6F9B2EB8761B9C /* TransactionListView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = TransactionListView.swift; sourceTree = "<group>"; };
 		09AA0E2A88AF04CC398FF09A /* CurrencyFormatter.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = CurrencyFormatter.swift; sourceTree = "<group>"; };
 		C0BBE000000000000000A024 /* BricolageChiffres.ttf */ = {isa = PBXFileReference; lastKnownFileType = file; path = Fonts/BricolageChiffres.ttf; sourceTree = "<group>"; };
@@ -418,6 +446,31 @@
 /* End PBXFrameworksBuildPhase section */
 
 /* Begin PBXGroup section */
+		C0BBE000000000000000B048 /* Projet */ = {
+			isa = PBXGroup;
+			children = (
+				C0BBE000000000000000B03A /* ProjetAFaireView.swift */,
+				C0BBE000000000000000B03C /* ProjetBudgetView.swift */,
+				C0BBE000000000000000B03E /* ProjetComponents.swift */,
+				C0BBE000000000000000B040 /* ProjetEpargneView.swift */,
+				C0BBE000000000000000B042 /* ProjetRootView.swift */,
+				C0BBE000000000000000B044 /* ProjetSimulateursView.swift */,
+				C0BBE000000000000000B046 /* ProjetVueEnsembleView.swift */,
+			);
+			path = Projet;
+			sourceTree = "<group>";
+		};
+		C0BBE000000000000000B039 /* Projet */ = {
+			isa = PBXGroup;
+			children = (
+				C0BBE000000000000000B031 /* ProjetCalculs.swift */,
+				C0BBE000000000000000B033 /* ProjetNotifications.swift */,
+				C0BBE000000000000000B035 /* ProjetSeed.swift */,
+				C0BBE000000000000000B037 /* ProjetSoldesReels.swift */,
+			);
+			path = Projet;
+			sourceTree = "<group>";
+		};
 		C0BBE0000000000000000FFF /* Courbe */ = {
 			isa = PBXGroup;
 			children = (
@@ -478,6 +531,7 @@
 				PRFHPG1FILE01 /* ProfileHomeHorizontalPager.swift */,
 				C0BBE0000000000000000FFF /* Courbe */,
 				64CEC85F9E60627252D620A1 /* DashboardView.swift */,
+				C0BBE000000000000000B048 /* Projet */,
 				415D67B9060F09CF161F0262 /* PeriodExpensesView.swift */,
 				33272590953DA756148CAB37 /* EpargneDetailView.swift */,
 				EV0LUT10NCH4RT1X /* EvolutionChartView.swift */,
@@ -556,6 +610,7 @@
 				B1B2C3D4E5F6789012345678 /* FinaryAPIService.swift */,
 				B1B2C3D4E5F6789012345676 /* KeychainHelper.swift */,
 				555DE331D365FB0FC0861EC7 /* SalaryDetection.swift */,
+				C0BBE000000000000000B039 /* Projet */,
 				BCED1EF1C7CFC8C39DB67659 /* SalaryPeriod.swift */,
 				RCMATCHFR /* RecurringChargeMatching.swift */,
 				T0R4N5C3LF2 /* TransactionClassifier.swift */,
@@ -628,6 +683,7 @@
 				DSVMT00001FR /* DashboardViewModelTests.swift */,
 				DE0DA7A5EED0000000000017 /* SimulatedBankTests.swift */,
 				C0BBE000000000000000000F /* CurveDataTests.swift */,
+				C0BBE000000000000000B04D /* ProjetCalculsTests.swift */,
 				DE0DA7A5EED000000000003E /* RecurringForecastTests.swift */,
 				DCOST00001FR /* DashboardCarryOverStoreTests.swift */,
 				EBTST00001FR /* EnableBankingServiceTests.swift */,
@@ -674,6 +730,7 @@
 				A1B2C3D4E5F6789012345670 /* FinaryAccount.swift */,
 				P0RF0L10SNAPX /* PortfolioSnapshot.swift */,
 				D9BAEBB0567F435F4B8A592D /* Transaction.swift */,
+				C0BBE000000000000000B049 /* ProjetImmo.swift */,
 				M4NUALACCNT1X /* ManualInvestmentAccount.swift */,
 				SCHMA00001GR /* Schema */,
 			);
@@ -745,6 +802,7 @@
 			isa = PBXGroup;
 			children = (
 				DSHVM00001FR /* DashboardViewModel.swift */,
+				C0BBE000000000000000B04B /* ProjetViewModel.swift */,
 				DSHPM00001FR /* DashboardPeriodManager.swift */,
 				DSHTE00001FR /* DashboardTotalsEngine.swift */,
 				DSHRE00001FR /* DashboardRecurringEngine.swift */,
@@ -866,6 +924,7 @@
 				DSVMT00001BF /* DashboardViewModelTests.swift in Sources */,
 				DE0DA7A5EED0000000000018 /* SimulatedBankTests.swift in Sources */,
 				C0BBE0000000000000000010 /* CurveDataTests.swift in Sources */,
+				C0BBE000000000000000B04E /* ProjetCalculsTests.swift in Sources */,
 				DE0DA7A5EED000000000003F /* RecurringForecastTests.swift in Sources */,
 				DCOST00001BF /* DashboardCarryOverStoreTests.swift in Sources */,
 				EBTST00001BF /* EnableBankingServiceTests.swift in Sources */,
@@ -905,6 +964,13 @@
 				9DDA7BDDFB682F002FA62967 /* CurrencyFormatter.swift in Sources */,
 				BGREFMGR1W /* BackgroundBalanceRefreshManager.swift in Sources */,
 				432AF351927910879B3A15B3 /* DashboardView.swift in Sources */,
+				C0BBE000000000000000B047 /* ProjetVueEnsembleView.swift in Sources */,
+				C0BBE000000000000000B045 /* ProjetSimulateursView.swift in Sources */,
+				C0BBE000000000000000B043 /* ProjetRootView.swift in Sources */,
+				C0BBE000000000000000B041 /* ProjetEpargneView.swift in Sources */,
+				C0BBE000000000000000B03F /* ProjetComponents.swift in Sources */,
+				C0BBE000000000000000B03D /* ProjetBudgetView.swift in Sources */,
+				C0BBE000000000000000B03B /* ProjetAFaireView.swift in Sources */,
 				6478BB1F3DC411B7966EF445 /* CardStyleModifier.swift in Sources */,
 				DD9EBAD6D3F6E673E95A9F59 /* DashboardSupportViews.swift in Sources */,
 				82C47DA2628034393C8D57B8 /* TransactionRowView.swift in Sources */,
@@ -920,10 +986,15 @@
 				P0RF0L10SNAP /* PortfolioSnapshot.swift in Sources */,
 				P0RF0L10V1EW /* PortfolioView.swift in Sources */,
 				5FB8F8FA54E79F36DF557101 /* SalaryDetection.swift in Sources */,
+				C0BBE000000000000000B038 /* ProjetSoldesReels.swift in Sources */,
+				C0BBE000000000000000B036 /* ProjetSeed.swift in Sources */,
+				C0BBE000000000000000B034 /* ProjetNotifications.swift in Sources */,
+				C0BBE000000000000000B032 /* ProjetCalculs.swift in Sources */,
 				21FB5586DB240CABC703A092 /* SalaryPeriod.swift in Sources */,
 				8787843A34CB74787B4569C2 /* SettingsView.swift in Sources */,
 				PR0F1LED1T0R0001 /* ProfileEditorView.swift in Sources */,
 				6E52A529626A73E14C2810B0 /* Transaction.swift in Sources */,
+				C0BBE000000000000000B04A /* ProjetImmo.swift in Sources */,
 				F822A7BCA7544563766A474F /* TransactionListView.swift in Sources */,
 				T0R4N5C3LF1 /* TransactionClassifier.swift in Sources */,
 				M4NUALACCNT1W /* ManualInvestmentAccount.swift in Sources */,
@@ -969,6 +1040,7 @@
 				BNKPR00001BF /* BankingServiceProtocol.swift in Sources */,
 				SCHMV00001BF /* BanquePersoSchemaV1.swift in Sources */,
 				DSHVM00001BF /* DashboardViewModel.swift in Sources */,
+				C0BBE000000000000000B04C /* ProjetViewModel.swift in Sources */,
 				DSHPM00001BF /* DashboardPeriodManager.swift in Sources */,
 				DSHTE00001BF /* DashboardTotalsEngine.swift in Sources */,
 				DSHRE00001BF /* DashboardRecurringEngine.swift in Sources */,

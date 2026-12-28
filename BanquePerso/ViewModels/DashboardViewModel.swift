@@ -649,11 +649,15 @@ final class DashboardViewModel {
     /// Nombre de périodes passées recalculées pour « Reliquat par mois » (plage max des statistiques).
     private static let carryOverHistoryPeriods = 12
 
-    /// Recalcule le reliquat (période courante + périodes récentes) avec le solde actuel.
+    /// Recalcule le reliquat avec le solde actuel.
     /// Appelé au chargement de la période et après chaque mise à jour du solde depuis la banque.
-    /// - Parameter force: recalcule même si ni le solde ni les opérations n'ont changé (édition d'une opération passée).
-    func refreshCarryOver(context: ModelContext, defaultsProfileId: UUID, force: Bool = false) {
-        guard let pid = activeProfileId, isCurrentPeriod else { return }
+    /// - Parameters:
+    ///   - force: recalcule même si ni le solde ni les opérations n'ont changé (édition d'une opération passée).
+    ///   - includeHistory: aussi les 11 périodes passées de « Reliquat par mois » (Statistiques) : lit jusqu'à un an d'opérations.
+    func refreshCarryOver(
+        context: ModelContext, defaultsProfileId: UUID, force: Bool = false, includeHistory: Bool = false
+    ) {
+        guard let pid = activeProfileId, isCurrentPeriod || includeHistory else { return }
 
         var hasher = Hasher()
         hasher.combine(recurringDataSignature(
@@ -664,10 +668,11 @@ final class DashboardViewModel {
         hasher.combine(cachedSalaryDates)
         hasher.combine(defaultsProfileId)
         let signature = hasher.finalize()
-        guard force || signature != lastCarryOverSignature else { return }
-        lastCarryOverSignature = signature
+        guard force || includeHistory || signature != lastCarryOverSignature else { return }
+        if isCurrentPeriod { lastCarryOverSignature = signature }
 
-        let recentStarts = (1..<Self.carryOverHistoryPeriods).map { offset in
+        let historyOffsets = includeHistory ? Array(1..<Self.carryOverHistoryPeriods) : []
+        let recentStarts = historyOffsets.map { offset in
             DashboardPeriodManager.selectedPeriodStart(
                 useSalaryDates: useSalaryDates,
                 selectedPeriodOffset: offset,
