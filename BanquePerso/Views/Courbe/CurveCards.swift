@@ -50,7 +50,7 @@ struct CurveCardTitle: View {
     }
 }
 
-/// Carte repliée sur une ligne : ce qui sert rarement reste à une touche.
+/// Carte repliée sur une ligne : ce qui sert rarement reste à une touche. Contenu construit à la première ouverture.
 struct CurveFold<Content: View>: View {
     let title: String
     var trailing: String?
