@@ -878,6 +878,8 @@ struct BanquePersoApp: App {
     @State private var hasBeenActiveOnce = false
     @State private var hasGoneToBackground = false
     @State private var isOpening = CurveDesign.isActive
+    /// Déjà déverrouillé, mais iOS montre encore la coche de Face ID (près d'une seconde) : ne pas remasquer l'accueil.
+    @State private var isUnlocking = false
     private var showsOpening: Bool { CurveDesign.isActive && onboardingDone && (isOpening || lockManager.isLocked) }
     // hasLockedOnLaunch est maintenant géré dans AppLockManager (évite la race condition Face ID)
     @State private var shouldReturnToHomeOnNextActive = false
@@ -938,6 +940,7 @@ struct BanquePersoApp: App {
                 // Affichage en courbe : l'ouverture sert aussi d'écran de verrouillage.
                 if showsOpening {
                     CurveOpening(theme: profilePreferences.currentTheme, lockManager: lockManager) {
+                        isUnlocking = scenePhase == .inactive
                         isOpening = false
                     }
                     // Cache tout de suite les comptes, sans fondu.
@@ -948,7 +951,7 @@ struct BanquePersoApp: App {
                         .transition(.opacity)
                         .zIndex(999)
                 }
-                if hasBeenActiveOnce && hasGoneToBackground && !showsOpening {
+                if hasBeenActiveOnce && hasGoneToBackground && !showsOpening && !isUnlocking {
                     AppPrivacyOverlay()
                         .ignoresSafeArea()
                         .zIndex(998)
@@ -987,6 +990,7 @@ struct BanquePersoApp: App {
                 if isLocked, CurveDesign.isActive { isOpening = true }
             }
             .onChange(of: scenePhase) { _, phase in
+                isUnlocking = false
                 if phase == .active {
                     hasBeenActiveOnce = true
                 } else if phase == .background {

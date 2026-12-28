@@ -156,10 +156,6 @@ struct CurveOpening: View {
             withAnimation(.timingCurve(0.6, 0, 0.18, 1, duration: duration)) { progress = 1 }
             guard await pause(Int(800 * duration)) else { return }
         }
-        // La fenêtre de Face ID se ferme : l'app n'est pas encore au premier plan, donc encore masquée dessous.
-        for _ in 0..<40 where UIApplication.shared.applicationState != .active {
-            guard await pause(25) else { return }
-        }
         // Les deux courbes sont l'une sur l'autre : seuls les montants et les cartes semblent apparaître.
         let fade = wasLocked ? 0.3 : 0.45
         withAnimation(.easeInOut(duration: fade)) { isGone = true }
