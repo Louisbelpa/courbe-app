@@ -160,7 +160,7 @@ struct ProjetEpargneGraphique: View {
         var couleur: Color {
             switch genre {
             case .plafond: return AppDesign.warmGold
-            case .liberation: return AppDesign.emerald
+            case .liberation: return AppDesign.income
             case .achat: return AppDesign.settingsPurple
             }
         }
@@ -195,7 +195,7 @@ struct ProjetEpargneGraphique: View {
     private func couleur(_ serie: String) -> Color {
         switch mode {
         case .comptes: return ProjetCouleurs.compte(serie, parmi: comptesAffiches)
-        case .disponibilite: return serie == Self.disponible ? AppDesign.emerald : AppDesign.orange
+        case .disponibilite: return serie == Self.disponible ? AppDesign.income : AppDesign.orange
         }
     }
 
@@ -268,7 +268,8 @@ struct ProjetEpargneGraphique: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 14) {
-            chiffresCles
+            // Affichage en courbe : déjà dans l'en-tête.
+            if !CurveDesign.isActive { chiffresCles }
 
             HStack(alignment: .center) {
                 Text("Projection")
@@ -301,7 +302,7 @@ struct ProjetEpargneGraphique: View {
         return HStack(alignment: .top, spacing: 0) {
             chiffre("Dispo auj.", vm.eur(vm.etatAujourdhui?.disponible ?? 0), couleur: AppDesign.titleColor)
             separateur
-            chiffre("Dispo fin \(annee)", vm.eur(proj.disponibleHorizon), couleur: AppDesign.emerald)
+            chiffre("Dispo fin \(annee)", vm.eur(proj.disponibleHorizon), couleur: AppDesign.income)
             separateur
             chiffre("Total fin \(annee)", vm.eur(proj.totalHorizon), couleur: AppDesign.titleColor)
         }
@@ -681,7 +682,7 @@ private struct ProjetEpargneSynthese: View {
         switch g {
         case .mouvements: return AppDesign.settingsBlue
         case .plafondLivretA: return AppDesign.warmGold
-        case .liberationPEE: return AppDesign.emerald
+        case .liberationPEE: return AppDesign.income
         }
     }
 
@@ -957,7 +958,7 @@ private struct ProjetLigneMouvement: View {
             .frame(maxWidth: .infinity, alignment: .leading)
             Text((mouvement.montant >= 0 ? "+" : "−") + vm.eur(abs(mouvement.montant)))
                 .font(AppTypography.rowAmount.weight(.semibold).monospacedDigit())
-                .foregroundStyle(mouvement.montant >= 0 ? AppDesign.emerald : AppDesign.rose)
+                .foregroundStyle(mouvement.montant >= 0 ? AppDesign.income : AppDesign.brickRed)
                 .lineLimit(1)
                 .layoutPriority(1)
             Image(systemName: "chevron.right")
@@ -1199,7 +1200,7 @@ struct ProjetSoldesReelsCarte: View {
                                 .controlSize(.small)
                         } else {
                             Image(systemName: "checkmark.circle.fill")
-                                .foregroundStyle(AppDesign.emerald)
+                                .foregroundStyle(AppDesign.income)
                                 .accessibilityLabel("À jour")
                         }
                     }

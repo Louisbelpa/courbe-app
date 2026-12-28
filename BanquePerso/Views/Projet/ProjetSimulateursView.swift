@@ -77,10 +77,10 @@ struct ProjetCreditView: View {
                         .font(.caption.weight(.medium))
                         .fixedSize(horizontal: false, vertical: true)
                 }
-                .foregroundStyle(ecart > 0.5 ? AppDesign.rose : AppDesign.emerald)
+                .foregroundStyle(ecart > 0.5 ? AppDesign.brickRed : AppDesign.income)
                 .padding(.horizontal, 10)
                 .padding(.vertical, 6)
-                .background((ecart > 0.5 ? AppDesign.rose : AppDesign.emerald).opacity(0.12), in: Capsule())
+                .background((ecart > 0.5 ? AppDesign.brickRed : AppDesign.income).opacity(0.12), in: Capsule())
             }
 
             Divider()
@@ -269,7 +269,7 @@ struct ProjetLocatifView: View {
 
     private func resultat(_ r: ProjetLocatifResultat) -> some View {
         let positif = r.cashflow >= 0
-        let couleur = positif ? AppDesign.emerald : AppDesign.rose
+        let couleur = positif ? AppDesign.income : AppDesign.brickRed
         let credit = r.mensualite + r.assuranceMensuelle
         return VStack(alignment: .leading, spacing: 16) {
             VStack(alignment: .leading, spacing: 4) {
@@ -383,12 +383,12 @@ struct ProjetLocatifView: View {
                         if d.disponible >= brouillon.locApport {
                             Image(systemName: "checkmark.circle.fill")
                                 .font(.caption)
-                                .foregroundStyle(AppDesign.emerald)
+                                .foregroundStyle(AppDesign.income)
                                 .accessibilityLabel("Apport atteint")
                         }
                         Text(vm.eur(d.disponible))
                             .font(.subheadline.weight(.semibold).monospacedDigit())
-                            .foregroundStyle(d.disponible >= brouillon.locApport ? AppDesign.emerald : AppDesign.titleColor)
+                            .foregroundStyle(d.disponible >= brouillon.locApport ? AppDesign.income : AppDesign.titleColor)
                     }
                     .padding(.vertical, 8)
                 }
@@ -551,9 +551,9 @@ private struct SimJaugeEndettement: View {
     private let echelle = 0.5
 
     private var couleur: Color {
-        if taux > seuil { return AppDesign.rose }
+        if taux > seuil { return AppDesign.brickRed }
         if taux > vigilance { return AppDesign.orange }
-        return AppDesign.emerald
+        return AppDesign.income
     }
 
     private var statut: String {

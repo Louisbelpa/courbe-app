@@ -77,6 +77,8 @@ struct CurveOpening: View {
             if needsButton, lockManager.isLocked { unlockButton }
         }
         .ignoresSafeArea()
+        // D'un seul bloc : sinon chaque couche s'efface à part et la pièce crème transparaît (flash clair en mode sombre).
+        .compositingGroup()
         .opacity(isGone ? 0 : 1)
         .allowsHitTesting(!isGone)
         .accessibilityAddTraits(.isModal)

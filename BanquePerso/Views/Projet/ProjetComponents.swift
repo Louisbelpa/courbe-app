@@ -4,15 +4,15 @@ import SwiftUI
 
 enum ProjetCouleurs {
     static let commun = AppDesign.settingsBlue
-    static let epargne = AppDesign.emerald
+    static var epargne: Color { AppDesign.income }
     static let perso = AppDesign.settingsMauve
     static let reste = AppDesign.warmGold
     static let appart = AppDesign.settingsPurple
 
-    private static let palette: [Color] = [
-        AppDesign.emerald, AppDesign.settingsBlue, AppDesign.warmGold, AppDesign.settingsPurple,
+    private static var palette: [Color] { [
+        AppDesign.income, AppDesign.settingsBlue, AppDesign.warmGold, AppDesign.settingsPurple,
         AppDesign.settingsTeal, AppDesign.orange, AppDesign.settingsSalmon, AppDesign.settingsCyan,
-    ]
+    ] }
 
     /// Couleur stable par compte d'épargne.
     static func compte(_ nom: String, parmi comptes: [String]) -> Color {

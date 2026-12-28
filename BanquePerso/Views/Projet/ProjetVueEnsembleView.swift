@@ -132,7 +132,7 @@ struct ProjetSalairesCarte: View {
                         titre: "Reste à vivre \(vm.nom(bloc))",
                         valeur: vm.eur(r),
                         detail: "par mois, tout payé",
-                        couleur: r >= 0 ? AppDesign.emerald : AppDesign.rose
+                        couleur: r >= 0 ? AppDesign.income : AppDesign.brickRed
                     )
                 }
             }

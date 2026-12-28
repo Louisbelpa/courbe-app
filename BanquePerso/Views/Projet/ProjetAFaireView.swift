@@ -92,10 +92,10 @@ private struct AFaireAnneau: View {
 
     var body: some View {
         ZStack {
-            Circle().stroke(AppDesign.emerald.opacity(0.15), lineWidth: 5)
+            Circle().stroke(AppDesign.income.opacity(0.15), lineWidth: 5)
             Circle()
                 .trim(from: 0, to: max(0.001, min(progression, 1)))
-                .stroke(AppDesign.emerald, style: StrokeStyle(lineWidth: 5, lineCap: .round))
+                .stroke(AppDesign.income, style: StrokeStyle(lineWidth: 5, lineCap: .round))
                 .rotationEffect(.degrees(-90))
             Text("\(Int((min(max(progression, 0), 1) * 100).rounded())) %")
                 .font(.system(size: 11, weight: .bold, design: .rounded).monospacedDigit())
@@ -139,7 +139,7 @@ private struct AFairePeriode: View {
                               GeometryReader { geo in
                                   ZStack(alignment: .leading) {
                                       Capsule().fill(AppDesign.captionColor.opacity(0.15))
-                                      Capsule().fill(AppDesign.emerald)
+                                      Capsule().fill(AppDesign.income)
                                           .frame(width: geo.size.width * Double(faites) / Double(max(taches.count, 1)))
                                   }
                               }
@@ -159,7 +159,7 @@ private struct AFairePeriode: View {
                     Spacer(minLength: 8)
                     if terminee {
                         Image(systemName: "checkmark.seal.fill")
-                            .foregroundStyle(AppDesign.emerald)
+                            .foregroundStyle(AppDesign.income)
                             .transition(.scale.combined(with: .opacity))
                     } else {
                         Text("\(faites)/\(taches.count)")
@@ -208,9 +208,9 @@ private struct AFaireLigne: View {
             HStack(alignment: .top, spacing: 12) {
                 ZStack {
                     Circle()
-                        .strokeBorder(tache.faite ? AppDesign.emerald : AppDesign.captionColor.opacity(0.6), lineWidth: 1.5)
+                        .strokeBorder(tache.faite ? AppDesign.income : AppDesign.captionColor.opacity(0.6), lineWidth: 1.5)
                     Circle()
-                        .fill(AppDesign.emerald)
+                        .fill(AppDesign.income)
                         .scaleEffect(tache.faite ? 1 : 0.2)
                         .opacity(tache.faite ? 1 : 0)
                     Image(systemName: "checkmark")

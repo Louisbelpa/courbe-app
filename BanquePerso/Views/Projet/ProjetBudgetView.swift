@@ -137,7 +137,7 @@ private struct ProjetBudgetResume: View {
                         .frame(maxWidth: .infinity, alignment: .leading)
                         montant(vm.eur(b.entrees(p)), couleur: AppDesign.bodyColor)
                         montant(vm.eur(depenses), couleur: AppDesign.bodyColor)
-                        montant(vm.eur(reste), couleur: reste >= 0 ? AppDesign.emerald : AppDesign.rose, gras: true)
+                        montant(vm.eur(reste), couleur: reste >= 0 ? AppDesign.income : AppDesign.brickRed, gras: true)
                     }
                     .accessibilityElement(children: .ignore)
                     .accessibilityLabel(vm.nom(p))
@@ -211,7 +211,7 @@ private struct ProjetBudgetCarteBloc: View {
 
     private var couleurCle: Color {
         if bloc == .commun { return ProjetCouleurs.commun }
-        return valeurCle >= 0 ? AppDesign.emerald : AppDesign.rose
+        return valeurCle >= 0 ? AppDesign.income : AppDesign.brickRed
     }
 
     var body: some View {
@@ -376,7 +376,7 @@ private struct ProjetBudgetLigne: View {
     }
 
     private var couleur: Color {
-        if sens == .entree { return AppDesign.emerald }
+        if sens == .entree { return AppDesign.income }
         if automatique || nul { return AppDesign.captionColor }
         return AppDesign.bodyColor
     }
