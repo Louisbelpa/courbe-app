@@ -76,7 +76,7 @@ struct CurveFold<Content: View>: View {
             }
             .buttonStyle(.plain)
             .accessibilityValue(isOpen ? "Ouvert" : "Replié")
-            if isOpen { content() }
+            FoldReveal(isOpen: isOpen, content: content)
         }
     }
 }

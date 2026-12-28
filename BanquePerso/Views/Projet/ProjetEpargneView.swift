@@ -109,10 +109,8 @@ private struct ProjetCarteRepliable<Content: View>: View {
             .accessibilityAddTraits(.isHeader)
             .accessibilityHint(ouvert ? "Replier la section" : "Déplier la section")
 
-            if ouvert {
-                content
-                    .padding(.top, AppSpacing.titleToContent)
-                    .transition(.opacity)
+            FoldReveal(isOpen: ouvert) {
+                content.padding(.top, AppSpacing.titleToContent)
             }
         }
         .padding(AppDesign.cardPadding)
@@ -634,23 +632,28 @@ private struct ProjetEpargneSynthese: View {
                         .foregroundStyle(AppDesign.titleColor)
                         .multilineTextAlignment(.leading)
                         .fixedSize(horizontal: false, vertical: true)
-                    if deplie {
-                        ForEach(m.details, id: \.self) { d in
-                            Text(d)
-                                .font(.caption)
-                                .foregroundStyle(AppDesign.bodyColor)
-                                .fixedSize(horizontal: false, vertical: true)
-                        }
-                        Text(resumeSoldes(m.soldes))
-                            .font(.caption2.monospacedDigit())
-                            .foregroundStyle(AppDesign.captionColor)
-                            .fixedSize(horizontal: false, vertical: true)
-                            .padding(.top, 2)
-                    } else if let premier = m.details.first {
+                    if let premier = m.details.first {
                         Text(premier)
                             .font(.caption)
                             .foregroundStyle(AppDesign.bodyColor)
-                            .lineLimit(1)
+                            .lineLimit(deplie ? nil : 1)
+                            .multilineTextAlignment(.leading)
+                    }
+                    FoldReveal(isOpen: deplie) {
+                        VStack(alignment: .leading, spacing: 3) {
+                            ForEach(m.details.dropFirst(), id: \.self) { d in
+                                Text(d)
+                                    .font(.caption)
+                                    .foregroundStyle(AppDesign.bodyColor)
+                                    .fixedSize(horizontal: false, vertical: true)
+                            }
+                            Text(resumeSoldes(m.soldes))
+                                .font(.caption2.monospacedDigit())
+                                .foregroundStyle(AppDesign.captionColor)
+                                .fixedSize(horizontal: false, vertical: true)
+                                .padding(.top, 2)
+                        }
+                        .multilineTextAlignment(.leading)
                     }
                 }
                 .frame(maxWidth: .infinity, alignment: .leading)

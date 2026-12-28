@@ -219,7 +219,7 @@ private struct ProjetBudgetCarteBloc: View {
         VStack(alignment: .leading, spacing: 0) {
             entete(nombre: items.count)
 
-            if deplie {
+            FoldReveal(isOpen: deplie) {
                 VStack(alignment: .leading, spacing: 0) {
                     if items.isEmpty {
                         Text("Aucun poste pour l'instant.")
@@ -259,7 +259,6 @@ private struct ProjetBudgetCarteBloc: View {
                     .accessibilityLabel("Ajouter un poste à \(vm.nom(bloc))")
                 }
                 .padding(.top, 12)
-                .transition(.opacity)
             }
         }
         .padding(AppDesign.cardPadding)

@@ -589,26 +589,28 @@ private struct SimJaugeEndettement: View {
                 .fixedSize(horizontal: false, vertical: true)
 
             if let detailCalcul {
-                Button {
-                    withAnimation(AppMotion.cardSpring) { detailOuvert.toggle() }
-                } label: {
-                    HStack(spacing: 4) {
-                        Text("Détail du calcul")
-                        Image(systemName: "chevron.down")
-                            .rotationEffect(.degrees(detailOuvert ? 180 : 0))
+                VStack(alignment: .leading, spacing: 0) {
+                    Button {
+                        withAnimation(AppMotion.cardSpring) { detailOuvert.toggle() }
+                    } label: {
+                        HStack(spacing: 4) {
+                            Text("Détail du calcul")
+                            Image(systemName: "chevron.down")
+                                .rotationEffect(.degrees(detailOuvert ? 180 : 0))
+                        }
+                        .font(.caption.weight(.medium))
+                        .foregroundStyle(AppDesign.accent)
+                        .contentShape(Rectangle())
                     }
-                    .font(.caption.weight(.medium))
-                    .foregroundStyle(AppDesign.accent)
-                    .contentShape(Rectangle())
-                }
-                .buttonStyle(.plain)
-                .accessibilityHint(detailOuvert ? "Masque le détail" : "Affiche le détail")
-                if detailOuvert {
-                    Text(detailCalcul)
-                        .font(.caption2)
-                        .foregroundStyle(AppDesign.captionColor)
-                        .fixedSize(horizontal: false, vertical: true)
-                        .transition(.opacity)
+                    .buttonStyle(.plain)
+                    .accessibilityHint(detailOuvert ? "Masque le détail" : "Affiche le détail")
+                    FoldReveal(isOpen: detailOuvert) {
+                        Text(detailCalcul)
+                            .font(.caption2)
+                            .foregroundStyle(AppDesign.captionColor)
+                            .fixedSize(horizontal: false, vertical: true)
+                            .padding(.top, 8)
+                    }
                 }
             }
         }
@@ -743,12 +745,9 @@ private struct SimRepliable<Content: View>: View {
             .accessibilityValue(ouvert ? "déplié" : "replié")
             .accessibilityHint(resume)
 
-            if ouvert {
-                content
-                    .padding(.top, 12)
-                    .transition(.opacity.combined(with: .move(edge: .top)))
+            FoldReveal(isOpen: ouvert) {
+                content.padding(.top, 12)
             }
         }
-        .clipped()
     }
 }

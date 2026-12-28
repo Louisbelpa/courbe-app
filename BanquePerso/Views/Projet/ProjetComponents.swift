@@ -443,12 +443,11 @@ struct ProjetDetailRepliable<Content: View>: View {
             .buttonStyle(.plain)
             .accessibilityValue(ouvert ? "Ouvert" : "Fermé")
 
-            if ouvert {
+            FoldReveal(isOpen: ouvert) {
                 VStack(alignment: .leading, spacing: 10) {
                     content
                 }
                 .padding(.top, 8)
-                .transition(.opacity)
             }
         }
     }

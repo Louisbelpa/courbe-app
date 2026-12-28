@@ -181,7 +181,7 @@ private struct AFairePeriode: View {
             .accessibilityValue("\(faites) sur \(taches.count) faites, \(ouvert ? "déplié" : "replié")")
             .accessibilityHint(ouvert ? "Replie la période" : "Déplie la période")
 
-            if ouvert {
+            FoldReveal(isOpen: ouvert) {
                 VStack(spacing: 0) {
                     ForEach(taches) { t in
                         Divider().padding(.leading, AppDesign.cardPadding + 34)
@@ -189,7 +189,6 @@ private struct AFairePeriode: View {
                     }
                 }
                 .padding(.bottom, 6)
-                .transition(.opacity.combined(with: .move(edge: .top)))
             }
         }
         .clipped()
