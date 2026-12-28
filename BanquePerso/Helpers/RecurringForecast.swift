@@ -460,17 +460,37 @@ enum RecurrenceCalendar {
 // MARK: - Coches manuelles
 
 /// Charges cochées ou décochées à la main dans l'écran Charges, pour la période commençant à `periodStart`.
-struct ManualChargeMarks: Sendable {
+struct ManualChargeMarks: Sendable, Equatable {
     var paid: Set<UUID> = []
     var unpaid: Set<UUID> = []
 
-    static func load(profileId: UUID, periodStart: Date) -> ManualChargeMarks {
-        let stamp = Int(periodStart.timeIntervalSince1970)
+    private static func key(_ base: String, profileId: UUID?, periodStart: Date) -> String {
+        ProfileStore.defaultsKey("\(base)_\(Int(periodStart.timeIntervalSince1970))", optionalProfileId: profileId)
+    }
+
+    static func load(profileId: UUID?, periodStart: Date) -> ManualChargeMarks {
         func ids(_ base: String) -> Set<UUID> {
-            let raw = UserDefaults.standard.stringArray(forKey: ProfileStore.defaultsKey("\(base)_\(stamp)", profileId: profileId)) ?? []
+            let raw = UserDefaults.standard.stringArray(forKey: key(base, profileId: profileId, periodStart: periodStart)) ?? []
             return Set(raw.compactMap(UUID.init(uuidString:)))
         }
         return ManualChargeMarks(paid: ids("manualPaidCharges"), unpaid: ids("manualUnpaidCharges"))
+    }
+
+    func save(profileId: UUID?, periodStart: Date) {
+        UserDefaults.standard.set(paid.map(\.uuidString), forKey: Self.key("manualPaidCharges", profileId: profileId, periodStart: periodStart))
+        UserDefaults.standard.set(unpaid.map(\.uuidString), forKey: Self.key("manualUnpaidCharges", profileId: profileId, periodStart: periodStart))
+    }
+
+    /// Coche ou décoche. « Pas passée » n'est retenu que contre un débit trouvé par l'app : sinon, une coche
+    /// annulée empêcherait de reconnaître le vrai prélèvement quand il arrive.
+    mutating func toggle(_ id: UUID, isPaid: Bool, isBooked: Bool) {
+        if isPaid {
+            paid.remove(id)
+            if isBooked { unpaid.insert(id) }
+        } else {
+            unpaid.remove(id)
+            if !isBooked { paid.insert(id) }
+        }
     }
 }
 

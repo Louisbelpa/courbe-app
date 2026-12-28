@@ -1,6 +1,10 @@
 # Tests unitaires BanquePerso
 
-## Ajouter la cible de test dans Xcode
+251 tests, lancés à chaque compilation par GitHub Actions. Contenu détaillé : [docs/TESTING.md](../docs/TESTING.md).
+
+La cible `BanquePersoTests` est déjà dans le projet. Un nouveau fichier de test doit être ajouté à cette cible.
+
+## Recréer la cible de test (seulement si elle a disparu)
 
 1. **Ouvrir le projet** dans Xcode.
 2. **File → New → Target…**
@@ -25,9 +29,7 @@
 
 - **Product → Test** (⌘U) ou le bouton ▶️ à côté d’une méthode de test.
 
-## Contenu des tests
+## Exemples (`BanquePersoTests.swift`)
 
-- **SalaryDetection** : `looksLikeSalary`, `isLikelySalary`
-- **Date (SalaryPeriod)** : `startOfSalaryPeriod`, `endOfSalaryPeriod` (jour 1 et 25)
-- **Double (CurrencyFormatter)** : `currencyFormatted`, `compactChartCurrency`
+- **SalaryDetection**, **Date (SalaryPeriod)**, **Double (CurrencyFormatter)**
 - **Cohérence** : début de période < fin de période

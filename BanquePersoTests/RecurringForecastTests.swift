@@ -115,6 +115,68 @@ final class RecurringForecastTests: XCTestCase {
         XCTAssertEqual(energy.chargesPerMonth, 78)
     }
 
+    // MARK: - Calcul commun à l'accueil et à l'écran Charges
+
+    /// Charges débitée, en attente et à venir, plus un remboursement attendu.
+    @MainActor
+    private func mixedPeriod(pendingDaysAgo: Int = 1) -> (transactions: [Transaction], start: Date) {
+        let cal = Calendar.current
+        let today = cal.startOfDay(for: Date())
+        func date(_ days: Int) -> Date { cal.date(byAdding: .day, value: -days, to: today)! }
+        func marked(_ name: String, _ amount: Double, _ frequency: RecurrenceFrequency = .monthly) -> Transaction {
+            Transaction(amount: amount, date: date(32), type: .expense, merchant: name, isRecurrent: true, recurrenceFrequency: frequency)
+        }
+        let waiting = Transaction(amount: 30, date: date(pendingDaysAgo), type: .expense, merchant: "SALLE SPORT")
+        waiting.bankTransactionStatus = "PDNG"
+        let refund = Transaction(amount: 25, date: date(32), type: .income, incomeSource: .refund, merchant: "MUTUELLE",
+                                 isRecurrent: true, recurrenceFrequency: .monthly)
+        let all = [
+            Transaction(amount: 50, date: date(2), type: .expense, merchant: "ENERGIE"), waiting,
+            marked("ENERGIE", 50), marked("SALLE SPORT", 30), marked("ASSURANCE", 100, .yearly), refund,
+        ]
+        return (all.sorted { $0.date > $1.date }, date(10))
+    }
+
+    @MainActor
+    func testRecurringCharges_HomeAndChargesScreenAgree() {
+        let profileId = UUID()
+        let (transactions, start) = mixedPeriod()
+        let home = DashboardRecurringEngine.compute(
+            allTransactions: transactions, currentAccountIds: [], periodStart: start, periodEnd: .distantFuture, profileId: profileId
+        )
+        let screen = RecurringCharges(transactions: transactions, periodStart: start, periodEnd: .distantFuture, profileId: profileId)
+        let marks = ManualChargeMarks()
+        XCTAssertEqual(screen.paidIds(marks: marks).count, 1)
+        XCTAssertEqual(screen.pendingIds(marks: marks).count, 1)
+        XCTAssertEqual(home.remaining, 8.33, accuracy: 0.001, "Seule l'assurance reste à venir")
+        XCTAssertEqual(screen.remaining(of: screen.charges, marks: marks), home.remaining)
+        XCTAssertEqual(screen.remaining(of: screen.refunds, marks: marks), home.refundsRemaining)
+        XCTAssertEqual(home.refundsRemaining, 25)
+        XCTAssertEqual(RecurringCharges.total(screen.charges), home.chargesPerMonth)
+    }
+
+    @MainActor
+    func testRecurringCharges_ForgottenPendingOperationSettlesNothing() {
+        let (transactions, start) = mixedPeriod(pendingDaysAgo: 60)
+        let screen = RecurringCharges(transactions: transactions, periodStart: start, periodEnd: .distantFuture, profileId: UUID())
+        XCTAssertTrue(screen.pendingIds(marks: ManualChargeMarks()).isEmpty)
+        XCTAssertEqual(screen.remaining(of: screen.charges, marks: ManualChargeMarks()), 38.33, accuracy: 0.001)
+    }
+
+    func testManualMarks_CancelledCheckDoesNotHideTheRealDebit() {
+        let id = UUID()
+        var marks = ManualChargeMarks()
+        marks.toggle(id, isPaid: false, isBooked: false)
+        XCTAssertEqual(marks.paid, [id])
+        marks.toggle(id, isPaid: true, isBooked: false)
+        XCTAssertEqual(marks, ManualChargeMarks(), "Coche annulée : le vrai prélèvement doit pouvoir être reconnu")
+        // Débit trouvé par l'app, mais refusé à la main, puis accepté de nouveau.
+        marks.toggle(id, isPaid: true, isBooked: true)
+        XCTAssertEqual(marks.unpaid, [id])
+        marks.toggle(id, isPaid: false, isBooked: true)
+        XCTAssertEqual(marks, ManualChargeMarks())
+    }
+
     // MARK: - Alertes
 
     func testMissingCharge_OnlyWhenSyncIsRecent() {

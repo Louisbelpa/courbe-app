@@ -1,36 +1,6 @@
 import SwiftUI
 import SwiftData
 
-// MARK: - Élément de charge (dépense récurrente dédupliquée par libellé + montant + fréquence)
-struct ChargeItem: Identifiable, Hashable {
-    let id: UUID
-    let merchant: String
-    let amount: Double
-    let frequency: RecurrenceFrequency
-    let category: Category?
-    let monthlyEquivalent: Double
-    /// Premier de la série (pour ouvrir le détail et mettre à jour le diviseur).
-    let representativeTransactionId: UUID
-    /// Remboursement récurrent (revenu) plutôt que charge : vient en déduction des charges.
-    var isRefund: Bool = false
-    /// Remboursement à montant variable : `amount` est une estimation (moyenne des derniers virements).
-    var isVariableAmount: Bool = false
-    /// Remboursement prévu saisi à la main (`PlannedRefundStore`) : pas de transaction d'origine.
-    var isPlanned: Bool = false
-    /// Remboursement prévu attendu une seule fois.
-    var isOneShot: Bool = false
-    /// Dernière échéance de la série (nil = sans fin).
-    var endDate: Date?
-
-    func hash(into hasher: inout Hasher) { hasher.combine(id) }
-    static func == (lhs: ChargeItem, rhs: ChargeItem) -> Bool { lhs.id == rhs.id }
-
-    /// Marchand pour affichage en liste (première partie avant « · »).
-    var listDisplayMerchant: String {
-        merchant.components(separatedBy: " · ").first?.trimmingCharacters(in: .whitespaces) ?? merchant
-    }
-}
-
 struct ChargesView: View {
     /// Thème d’accent du profil affiché (cohérent avec le dashboard / pager).
     var accentTheme: AccentTheme = ThemeStore.current
@@ -53,21 +23,10 @@ struct ChargesView: View {
     @State private var loadedPeriod: (start: Date, end: Date)?
     /// Charges dont le prix a changé (même calcul que l'accueil), lues hors du thread principal.
     @State private var prices = RecurringPrices()
-    /// Cache des charges calculées à partir du snapshot.
-    @State private var chargeItemsCache: [ChargeItem] = []
-    /// Cache des identifiants de charges déjà payées sur la période courante.
-    @State private var paidChargeIdsCache: Set<UUID> = []
-    /// Cache des identifiants de charges ayant une PDNG/OTHR correspondante (en attente de règlement).
-    @State private var pendingChargeIdsCache: Set<UUID> = []
-    /// Remboursements récurrents (mutuelle, participation employeur…) dédupliqués comme les charges.
-    @State private var refundItemsCache: [ChargeItem] = []
-    /// Remboursements déjà reçus sur la période courante.
-    @State private var receivedRefundIdsCache: Set<UUID> = []
-    /// Remboursements avec une PDNG/OTHR correspondante (en cours de crédit).
-    @State private var pendingRefundIdsCache: Set<UUID> = []
-    /// Séries dont la dernière échéance est passée (section « Terminées », pour pouvoir annuler la fin).
-    @State private var endedChargeItemsCache: [ChargeItem] = []
-    @State private var endedRefundItemsCache: [ChargeItem] = []
+    /// Charges et remboursements de la période (même calcul que l'accueil).
+    @State private var recurring = RecurringCharges()
+    /// Coches manuelles de la période en cours.
+    @State private var marks = ManualChargeMarks()
     @Environment(ProfileManager.self) private var profileManager
     private var salaryDay: Int { profileManager.effectiveSalaryDay() }
     private var salaryPeriodDefaultsProfileId: UUID {
@@ -84,17 +43,8 @@ struct ChargesView: View {
     @State private var chargeDetailItem: ChargeItem?
     /// Éditeur de remboursement prévu (nouveau ou existant).
     @State private var plannedRefundEditor: PlannedRefundEditorTarget?
-    /// Charges marquées manuellement comme « déjà passées » pour la période en cours.
-    @State private var manualPaidChargeIdsThisPeriod: Set<UUID> = []
-    /// Charges marquées manuellement comme « pas encore passées » (décochées) pour la période en cours — prime sur la détection auto.
-    @State private var manualUnpaidChargeIdsThisPeriod: Set<UUID> = []
     @Environment(ProfilePreferences.self) private var prefs
     private var maskAmounts: Bool { prefs.maskAmounts }
-
-    /// Dépenses récurrentes non masquées (données pilotées par SwiftData, pas de chargement manuel = pas de glitch).
-    private var recurringExpenses: [Transaction] {
-        allTransactions.filter { $0.type == .expense && $0.isRecurrent && !$0.isHidden }
-    }
 
     /// Barre de progression tricolore : réglé (vert) · en attente (orange) · reste (gris), avec les montants.
     private func progressBar(
@@ -159,77 +109,27 @@ struct ChargesView: View {
         .accessibilityElement(children: .combine)
     }
 
-    /// Charges uniques (une entrée par combinaison marchand + montant + fréquence).
-    private var chargeItems: [ChargeItem] {
-        chargeItemsCache
+    private var chargeItems: [ChargeItem] { recurring.charges }
+    private var refundItems: [ChargeItem] { recurring.refunds }
+
+    private var paidIds: Set<UUID> { recurring.paidIds(marks: marks) }
+    /// En attente à la banque, pas encore débitées ni reçues.
+    private var pendingIds: Set<UUID> { recurring.pendingIds(marks: marks) }
+
+    private func total(_ items: [ChargeItem], in ids: Set<UUID>) -> Double {
+        RecurringCharges.total(items.filter { ids.contains($0.id) })
     }
 
-    private var totalChargesPerMonth: Double {
-        chargeItems.reduce(0) { $0 + $1.monthlyEquivalent }
-    }
+    private var totalChargesPerMonth: Double { RecurringCharges.total(chargeItems) }
+    private var alreadyPaidChargesPerMonth: Double { total(chargeItems, in: paidIds) }
+    private var pendingChargesAmount: Double { total(chargeItems, in: pendingIds) }
+    /// Reste à payer, hors charges en attente à la banque.
+    private var remainingChargesPerMonth: Double { recurring.remaining(of: chargeItems, marks: marks) }
 
-    /// Montant mensuel des charges déjà passées (auto ou manuel) sur la période.
-    private var alreadyPaidChargesPerMonth: Double {
-        chargeItems
-            .filter { effectivePaidChargeIdsThisPeriod.contains($0.id) }
-            .reduce(0) { $0 + $1.monthlyEquivalent }
-    }
-
-    /// Montant mensuel des charges avec une PDNG/OTHR en attente (pas encore débitées).
-    private var pendingChargesAmount: Double {
-        chargeItems
-            .filter { pendingChargeIdsThisPeriod.contains($0.id) }
-            .reduce(0) { $0 + $1.monthlyEquivalent }
-    }
-
-    private var totalRefundsPerMonth: Double {
-        refundItemsCache.reduce(0) { $0 + $1.monthlyEquivalent }
-    }
-
-    /// Remboursements pas encore reçus ni en attente (PDNG/OTHR déjà dans le solde à venir) — « attendus ».
-    private var expectedRefundsAmount: Double {
-        refundItemsCache
-            .filter { !effectivePaidChargeIdsThisPeriod.contains($0.id) && !pendingChargeIdsThisPeriod.contains($0.id) }
-            .reduce(0) { $0 + $1.monthlyEquivalent }
-    }
-
-    /// Remboursements déjà reçus sur la période (auto ou coche manuelle).
-    private var receivedRefundsAmount: Double {
-        refundItemsCache
-            .filter { effectivePaidChargeIdsThisPeriod.contains($0.id) }
-            .reduce(0) { $0 + $1.monthlyEquivalent }
-    }
-
-    /// Remboursements avec une PDNG/OTHR en cours de crédit.
-    private var pendingRefundsAmount: Double {
-        refundItemsCache
-            .filter { pendingChargeIdsThisPeriod.contains($0.id) }
-            .reduce(0) { $0 + $1.monthlyEquivalent }
-    }
-
-    /// Montant mensuel restant à payer (hors PDNG à venir et hors déjà prélevé).
-    private var remainingChargesPerMonth: Double {
-        max(0, totalChargesPerMonth - alreadyPaidChargesPerMonth - pendingChargesAmount)
-    }
-
-    /// Identifiants des charges déjà passées sur la période « salaire à salaire » en cours.
-    /// Une charge est considérée comme payée si, sur la période :
-    /// - au moins UNE transaction (récurrente ou non) correspond
-    /// - même libellé normalisé et même montant.
-    private var paidChargeIdsThisPeriod: Set<UUID> {
-        paidChargeIdsCache.union(receivedRefundIdsCache)
-    }
-
-    /// Union des charges détectées automatiquement comme payées et de celles marquées manuellement, moins celles explicitement décochées.
-    private var effectivePaidChargeIdsThisPeriod: Set<UUID> {
-        paidChargeIdsThisPeriod.union(manualPaidChargeIdsThisPeriod).subtracting(manualUnpaidChargeIdsThisPeriod)
-    }
-
-    /// Charges avec une PDNG/OTHR correspondante mais pas encore considérées comme payées.
-    private var pendingChargeIdsThisPeriod: Set<UUID> {
-        // Une charge en attente = PDNG matche, pas encore payée (pas dans effectivePaid)
-        pendingChargeIdsCache.union(pendingRefundIdsCache).subtracting(effectivePaidChargeIdsThisPeriod)
-    }
+    private var totalRefundsPerMonth: Double { RecurringCharges.total(refundItems) }
+    private var receivedRefundsAmount: Double { total(refundItems, in: paidIds) }
+    private var pendingRefundsAmount: Double { total(refundItems, in: pendingIds) }
+    private var expectedRefundsAmount: Double { recurring.remaining(of: refundItems, marks: marks) }
 
     /// Période en cours, calculée une fois par chargement (la détection des salaires relit jusqu'à 12 000 opérations).
     private var currentPeriod: (start: Date, end: Date) {
@@ -248,197 +148,22 @@ struct ChargesView: View {
         return (start, start.endOfSalaryPeriod(salaryDay: salaryDay))
     }
 
-    /// Clé de stockage UserDefaults pour les charges marquées manuellement sur la période en cours.
-    private var manualPaidStorageKey: String {
-        let start = currentPeriod.start
-        let keyDate = Int(start.timeIntervalSince1970)
-        return ProfileStore.defaultsKey("manualPaidCharges_\(keyDate)")
-    }
-
-    private var manualUnpaidStorageKey: String {
-        let start = currentPeriod.start
-        let keyDate = Int(start.timeIntervalSince1970)
-        return ProfileStore.defaultsKey("manualUnpaidCharges_\(keyDate)")
-    }
-
-    private func loadManualPaidIds() {
-        let paidKey = manualPaidStorageKey
-        if let stored = UserDefaults.standard.array(forKey: paidKey) as? [String] {
-            manualPaidChargeIdsThisPeriod = Set(stored.compactMap { UUID(uuidString: $0) })
-        } else {
-            manualPaidChargeIdsThisPeriod = []
-        }
-        let unpaidKey = manualUnpaidStorageKey
-        if let stored = UserDefaults.standard.array(forKey: unpaidKey) as? [String] {
-            manualUnpaidChargeIdsThisPeriod = Set(stored.compactMap { UUID(uuidString: $0) })
-        } else {
-            manualUnpaidChargeIdsThisPeriod = []
-        }
-    }
-
-    private func saveManualPaidIds() {
-        let paidKey = manualPaidStorageKey
-        UserDefaults.standard.set(Array(manualPaidChargeIdsThisPeriod).map { $0.uuidString }, forKey: paidKey)
-        let unpaidKey = manualUnpaidStorageKey
-        UserDefaults.standard.set(Array(manualUnpaidChargeIdsThisPeriod).map { $0.uuidString }, forKey: unpaidKey)
+    private func loadMarks() {
+        marks = ManualChargeMarks.load(profileId: profileManager.activeProfile.id, periodStart: currentPeriod.start)
     }
 
     private func toggleManualPaid(for item: ChargeItem) {
-        let isCurrentlyPaid = effectivePaidChargeIdsThisPeriod.contains(item.id)
-        if isCurrentlyPaid {
-            manualPaidChargeIdsThisPeriod.remove(item.id)
-            manualUnpaidChargeIdsThisPeriod.insert(item.id)
-        } else {
-            manualUnpaidChargeIdsThisPeriod.remove(item.id)
-            manualPaidChargeIdsThisPeriod.insert(item.id)
-        }
-        saveManualPaidIds()
+        marks.toggle(item.id, isPaid: paidIds.contains(item.id), isBooked: recurring.bookedIds.contains(item.id))
+        marks.save(profileId: profileManager.activeProfile.id, periodStart: currentPeriod.start)
         AppEventBus.shared.emitManualChargesChanged()
     }
 
-    /// Une ligne par série (premier de la série = représentant).
-    private func makeChargeItems(_ transactions: [Transaction], isRefund: Bool = false) -> [ChargeItem] {
-        Dictionary(grouping: transactions) { RecurringChargeMatching.recurringGroupingKey(for: $0) }
-            .compactMap { _, txs -> ChargeItem? in
-                guard let first = txs.first, let freq = first.recurrenceFrequency else { return nil }
-                let changed = isRefund ? nil : prices.changedSeries(for: first)
-                return ChargeItem(
-                    id: first.id,
-                    merchant: first.merchant.isEmpty ? (isRefund ? first.displayTitle : "Sans libellé") : first.merchant,
-                    amount: changed.map { $0.amount * Double(max(1, first.recurrenceDivisor ?? 1)) } ?? first.amount,
-                    frequency: freq,
-                    category: isRefund ? nil : first.category,
-                    monthlyEquivalent: isRefund ? first.monthlyEquivalentAmount : prices.monthlyAmount(of: first),
-                    representativeTransactionId: first.id,
-                    isRefund: isRefund,
-                    endDate: RecurrenceEndStore.endDate(for: first)
-                )
-            }
-            .sorted { $0.monthlyEquivalent > $1.monthlyEquivalent }
-    }
-
-    /// Recalcule les caches `chargeItemsCache` et `paidChargeIdsCache` à partir du snapshot local.
-    private func recomputeChargeCaches() {
-        // Période salaire en cours
+    private func recomputeCharges() {
         let (start, end) = currentPeriod
-
-        // 1) Dépenses récurrentes non masquées (les séries terminées vont dans « Terminées »)
-        let allRecurringExpenses = allTransactions.filter { $0.type == .expense && $0.isRecurrent && !$0.isHidden }
-        let recurringExpenses = allRecurringExpenses.filter {
-            !RecurrenceEndStore.isEnded($0, periodStart: start) && !prices.obsoleteIds.contains($0.id)
-        }
-        let representatives = Dictionary(grouping: recurringExpenses) { RecurringChargeMatching.recurringGroupingKey(for: $0) }
-            .values.compactMap(\.first)
-        endedChargeItemsCache = makeChargeItems(allRecurringExpenses.filter { RecurrenceEndStore.isEnded($0, periodStart: start) })
-
-        // 2) Charges uniques (une entrée par combinaison marchand + montant + fréquence)
-        chargeItemsCache = makeChargeItems(recurringExpenses)
-
-        // 3) Charges déjà passées — même logique que `DashboardViewModel` (RecurringChargeMatching)
-        let paidCandidates = allTransactions.filter { tx in
-            guard tx.type == .expense && !tx.isHidden else { return false }
-            guard tx.date >= start && tx.date < end else { return false }
-            // PDNG/OTHR vont dans pendingCandidates — pas dans paidCandidates
-            let isPending = tx.bankTransactionStatus == "PDNG" || tx.bankTransactionStatus == "OTHR"
-            return !isPending
-        }
-        paidChargeIdsCache = RecurringChargeMatching.paidRepresentativeIds(
-            recurringExpenses: recurringExpenses,
-            paidCandidates: paidCandidates
-        ).union(prices.paidIds(among: representatives, candidates: paidCandidates))
-
-        // Charges avec PDNG/OTHR en attente (même matching que paidRepresentativeIds)
-        let pendingCandidates = allTransactions.filter { tx in
-            guard tx.type == .expense && !tx.isHidden else { return false }
-            let isPending = tx.bankTransactionStatus == "PDNG" || tx.bankTransactionStatus == "OTHR"
-            return isPending
-        }
-        pendingChargeIdsCache = RecurringChargeMatching.paidRepresentativeIds(
-            recurringExpenses: recurringExpenses,
-            paidCandidates: pendingCandidates
-        ).union(prices.paidIds(among: representatives, candidates: pendingCandidates))
-
-        // 4) Remboursements récurrents — même logique côté revenus (aligné `DashboardRecurringEngine`)
-        let allRealRecurringRefunds = allTransactions.filter { $0.isRecurringRefund && !$0.isHidden }
-        let realRecurringRefunds = allRealRecurringRefunds.filter { !RecurrenceEndStore.isEnded($0, periodStart: start) }
-        let incomeHistory = allTransactions.filter { $0.type == .income && !$0.isHidden }
-        let plannedRefunds = PlannedRefundStore.transientRefunds(
-            periodStart: start,
-            incomeHistory: incomeHistory
+        recurring = RecurringCharges(
+            transactions: allTransactions, periodStart: start, periodEnd: end,
+            prices: prices, profileId: profileManager.activeProfile.id
         )
-        let plannedById = Dictionary(uniqueKeysWithValues: PlannedRefundStore.all().map { ($0.id, $0) })
-        let recurringRefunds = realRecurringRefunds + plannedRefunds
-        endedRefundItemsCache = makeChargeItems(
-            allRealRecurringRefunds.filter { RecurrenceEndStore.isEnded($0, periodStart: start) },
-            isRefund: true
-        ) + plannedById.values
-            .filter { !$0.isOneShot && ($0.endDate.map { $0 < Calendar.current.startOfDay(for: start) } ?? false) }
-            .map { planned in
-                ChargeItem(
-                    id: planned.id,
-                    merchant: planned.label,
-                    amount: planned.amount,
-                    frequency: planned.frequency,
-                    category: nil,
-                    monthlyEquivalent: Transaction.monthlyEquivalent(of: planned.amount, frequency: planned.frequency, divisor: nil),
-                    representativeTransactionId: planned.id,
-                    isRefund: true,
-                    isPlanned: true,
-                    endDate: planned.endDate
-                )
-            }
-        let refundSeries = RecurringChargeMatching.refundSeries(
-            recurringRefunds: recurringRefunds,
-            incomeHistory: incomeHistory
-        )
-        let variableReferences = RecurringChargeMatching.variableAmountReferences(for: refundSeries)
-        refundItemsCache = refundSeries.compactMap { series -> ChargeItem? in
-            let first = series.representative
-            guard let freq = first.recurrenceFrequency else { return nil }
-            return ChargeItem(
-                id: first.id,
-                merchant: first.merchant.isEmpty ? first.displayTitle : first.merchant,
-                amount: series.expectedAmount,
-                frequency: freq,
-                category: nil,
-                monthlyEquivalent: series.monthlyEquivalent,
-                representativeTransactionId: first.id,
-                isRefund: true,
-                isVariableAmount: series.isVariableAmount,
-                isPlanned: plannedById[first.id] != nil,
-                isOneShot: plannedById[first.id]?.isOneShot ?? false,
-                endDate: plannedById[first.id].map { $0.isOneShot ? nil : $0.endDate } ?? RecurrenceEndStore.endDate(for: first)
-            )
-        }.sorted { $0.monthlyEquivalent > $1.monthlyEquivalent }
-
-        let receivedCandidates = allTransactions.filter { tx in
-            guard tx.type == .income && !tx.isHidden else { return false }
-            guard tx.date >= start && tx.date < end else { return false }
-            return !tx.isPendingBankBooking
-        }
-        let individuallyReceived = RecurringChargeMatching.paidRepresentativeIds(
-            recurringExpenses: recurringRefunds,
-            paidCandidates: receivedCandidates,
-            variableAmountReferences: variableReferences
-        )
-        receivedRefundIdsCache = individuallyReceived.union(RecurringChargeMatching.combinedReceivedRepresentativeIds(
-            series: refundSeries,
-            alreadyReceived: individuallyReceived,
-            candidates: receivedCandidates
-        ))
-        let pendingIncomeCandidates = allTransactions.filter { tx in
-            tx.type == .income && !tx.isHidden && tx.isPendingBankBooking
-        }
-        let individuallyPending = RecurringChargeMatching.paidRepresentativeIds(
-            recurringExpenses: recurringRefunds,
-            paidCandidates: pendingIncomeCandidates,
-            variableAmountReferences: variableReferences
-        )
-        pendingRefundIdsCache = individuallyPending.union(RecurringChargeMatching.combinedReceivedRepresentativeIds(
-            series: refundSeries,
-            alreadyReceived: individuallyPending.union(receivedRefundIdsCache),
-            candidates: pendingIncomeCandidates
-        ))
     }
 
     /// Recharge le snapshot local : uniquement les dépenses récurrentes + les dépenses de la période (pour la détection « déjà passée »). Limite le volume par rapport à un fetch global.
@@ -499,7 +224,7 @@ struct ChargesView: View {
         var seen = Set<UUID>()
         allTransactions = (recurring + period + pending + incomeHistory).filter { seen.insert($0.id).inserted }
         buildTransactionLookup()
-        recomputeChargeCaches()
+        recomputeCharges()
     }
 
     var body: some View {
@@ -515,7 +240,7 @@ struct ChargesView: View {
         .animation(nil, value: contentVisible)
         .onAppear {
             loadAllTransactionsSnapshot()
-            loadManualPaidIds()
+            loadMarks()
             if chargesViewHasAppeared {
                 contentVisible = true
             } else {
@@ -534,8 +259,8 @@ struct ChargesView: View {
                     item: item,
                     accentTheme: accentTheme,
                     series: series.first { $0.memberIds.contains(item.id) },
-                    isPaid: effectivePaidChargeIdsThisPeriod.contains(item.id),
-                    isPending: pendingChargeIdsThisPeriod.contains(item.id),
+                    isPaid: paidIds.contains(item.id),
+                    isPending: pendingIds.contains(item.id),
                     onTogglePaid: { toggleManualPaid(for: item) }
                 )
             } else {
@@ -548,7 +273,7 @@ struct ChargesView: View {
         }
         .sheet(item: $plannedRefundEditor) { target in
             PlannedRefundEditorView(existing: target.refund) {
-                recomputeChargeCaches()
+                recomputeCharges()
                 AppEventBus.shared.emitTransactionsChanged()
             }
             .presentationDetents([.medium, .large])
@@ -558,17 +283,10 @@ struct ChargesView: View {
             // Transaction modifiée depuis un autre onglet (catégorie réassignée, ajout, suppression…)
             // → Recharger le snapshot local pour que les charges reflètent l'état réel.
             loadAllTransactionsSnapshot()
-            loadManualPaidIds()
+            loadMarks()
         }
         .onChange(of: appEventBus.didDeleteAllDataToken) {
-            chargeItemsCache = []
-            paidChargeIdsCache = []
-            pendingChargeIdsCache = []
-            refundItemsCache = []
-            receivedRefundIdsCache = []
-            pendingRefundIdsCache = []
-            endedChargeItemsCache = []
-            endedRefundItemsCache = []
+            recurring = RecurringCharges()
             allTransactions = []
         }
     }
@@ -650,7 +368,7 @@ struct ChargesView: View {
         case refunds
     }
 
-    private var hasRefunds: Bool { !refundItemsCache.isEmpty }
+    private var hasRefunds: Bool { !refundItems.isEmpty }
 
     /// Onglet réellement affiché : retombe sur Charges si le dernier remboursement disparaît.
     private var effectiveTab: ChargesTab { hasRefunds ? selectedTab : .charges }
@@ -661,7 +379,7 @@ struct ChargesView: View {
                 if hasRefunds {
                     Picker("Affichage", selection: $selectedTab) {
                         Text("Charges (\(chargeItems.count))").tag(ChargesTab.charges)
-                        Text("Remboursements (\(refundItemsCache.count))").tag(ChargesTab.refunds)
+                        Text("Remboursements (\(refundItems.count))").tag(ChargesTab.refunds)
                     }
                     .pickerStyle(.segmented)
                     .padding(.top, 16)
@@ -687,7 +405,7 @@ struct ChargesView: View {
         .refreshable {
             await AppMotion.waitForPullAnimation()
             loadAllTransactionsSnapshot()
-            loadManualPaidIds()
+            loadMarks()
             await loadPrices()
         }
     }
@@ -698,7 +416,7 @@ struct ChargesView: View {
         prices = RecurringPrices(series: overview.series)
         series = overview.series
         arePricesLoaded = true
-        recomputeChargeCaches()
+        recomputeCharges()
     }
 
     /// En-tête d'un onglet : ce qu'il reste sur la période (grand chiffre), le total mensuel
@@ -808,8 +526,8 @@ struct ChargesView: View {
                                     monthlyAmount: item.monthlyEquivalent,
                                     baseAmount: item.amount,
                                     frequency: item.frequency,
-                                    isPaid: effectivePaidChargeIdsThisPeriod.contains(item.id),
-                                    isPending: pendingChargeIdsThisPeriod.contains(item.id),
+                                    isPaid: paidIds.contains(item.id),
+                                    isPending: pendingIds.contains(item.id),
                                     endDate: item.endDate,
                                     onTogglePaid: { toggleManualPaid(for: item) },
                                     maskAmounts: maskAmounts
@@ -838,7 +556,7 @@ struct ChargesView: View {
                     .clipShape(RoundedRectangle(cornerRadius: AppDesign.cardCornerRadius))
                 }
 
-                endedSection(endedChargeItemsCache)
+                endedSection(recurring.endedCharges)
             }
             .padding(.horizontal, AppDesign.horizontalPadding)
             .padding(.top, 8)
@@ -928,7 +646,7 @@ struct ChargesView: View {
                 sectionHeader(icon: IncomeSource.refund.icon, color: AppDesign.emerald, title: "Détail des remboursements")
 
                 LazyVStack(spacing: 0) {
-                    ForEach(refundItemsCache, id: \.id) { item in
+                    ForEach(refundItems, id: \.id) { item in
                         Button {
                             if item.isPlanned {
                                 openPlannedRefundEditor(id: item.id)
@@ -943,8 +661,8 @@ struct ChargesView: View {
                                 monthlyAmount: item.monthlyEquivalent,
                                 baseAmount: item.amount,
                                 frequency: item.frequency,
-                                isPaid: effectivePaidChargeIdsThisPeriod.contains(item.id),
-                                isPending: pendingChargeIdsThisPeriod.contains(item.id),
+                                isPaid: paidIds.contains(item.id),
+                                isPending: pendingIds.contains(item.id),
                                 isRefund: true,
                                 isVariableAmount: item.isVariableAmount,
                                 isOneShot: item.isOneShot,
@@ -960,7 +678,7 @@ struct ChargesView: View {
                             if item.isPlanned {
                                 Button(role: .destructive) {
                                     PlannedRefundStore.remove(id: item.id)
-                                    recomputeChargeCaches()
+                                    recomputeCharges()
                                     AppEventBus.shared.emitTransactionsChanged()
                                 } label: {
                                     Label("Supprimer", systemImage: "trash")
@@ -974,7 +692,7 @@ struct ChargesView: View {
                             }
                         }
 
-                        if item.id != refundItemsCache.last?.id {
+                        if item.id != refundItems.last?.id {
                             Divider()
                                 .padding(.leading, AppDesign.cardPadding + 40) // 40 = diamètre icône
                         }
@@ -986,7 +704,7 @@ struct ChargesView: View {
                 addPlannedRefundButton
                     .padding(.top, 4)
 
-                endedSection(endedRefundItemsCache)
+                endedSection(recurring.endedRefunds)
             }
             .padding(.horizontal, AppDesign.horizontalPadding)
             .padding(.top, 8)
@@ -1086,7 +804,7 @@ extension ChargesView {
 
     private func dueDate(_ item: ChargeItem) -> Date? {
         guard let match = series.first(where: { $0.memberIds.contains(item.id) }) else { return nil }
-        return effectivePaidChargeIdsThisPeriod.contains(item.id) ? match.lastDate : match.nextDate
+        return paidIds.contains(item.id) ? match.lastDate : match.nextDate
     }
 
     private var curveDays: CurveDays {
@@ -1098,7 +816,7 @@ extension ChargesView {
         var days: [UUID: Int] = [:]
         var remaining = [Double](repeating: totalChargesPerMonth, count: end + 1)
         for item in chargeItems {
-            let isPaid = effectivePaidChargeIdsThisPeriod.contains(item.id)
+            let isPaid = paidIds.contains(item.id)
             let wanted = dueDate(item).map { RecurrenceCalendar.days(from: start, to: $0) }
             // Passée : au plus tard aujourd'hui. À venir : au plus tôt demain.
             let day = isPaid ? min(today, max(0, wanted ?? 0)) : min(end, max(today + 1, wanted ?? end))
@@ -1163,7 +881,7 @@ extension ChargesView {
     private func reloadCurve() {
         chosenDay = nil
         loadAllTransactionsSnapshot()
-        loadManualPaidIds()
+        loadMarks()
         Task { await loadPrices() }
     }
 
@@ -1195,7 +913,7 @@ extension ChargesView {
         let paid = chargeItems.filter { (days.days[$0.id] ?? 0) <= shownDay }
             .sorted { (days.days[$0.id] ?? 0) > (days.days[$1.id] ?? 0) }
         let paidAmount: Double = paid.reduce(0) { $0 + $1.monthlyEquivalent }
-        let ended = endedChargeItemsCache + endedRefundItemsCache
+        let ended = recurring.endedCharges + recurring.endedRefunds
         let awaited: Double = pendingRefundsAmount + expectedRefundsAmount
         if chargeItems.isEmpty {
             CurveCard {
@@ -1236,9 +954,9 @@ extension ChargesView {
                     .foregroundStyle(AppDesign.orange)
                     .padding(.vertical, 4)
             }
-            ForEach(refundItemsCache) { item in
-                curveRow(item, detail: effectivePaidChargeIdsThisPeriod.contains(item.id) ? "Reçu"
-                    : pendingChargeIdsThisPeriod.contains(item.id) ? "En cours" : "Attendu")
+            ForEach(refundItems) { item in
+                curveRow(item, detail: paidIds.contains(item.id) ? "Reçu"
+                    : pendingIds.contains(item.id) ? "En cours" : "Attendu")
             }
             Button {
                 plannedRefundEditor = PlannedRefundEditorTarget(refund: nil)
@@ -1276,15 +994,15 @@ extension ChargesView {
     }
 
     private func isLate(_ item: ChargeItem, days: CurveDays) -> Bool {
-        guard !pendingChargeIdsThisPeriod.contains(item.id), !effectivePaidChargeIdsThisPeriod.contains(item.id), let date = dueDate(item) else { return false }
+        guard !pendingIds.contains(item.id), !paidIds.contains(item.id), let date = dueDate(item) else { return false }
         return RecurrenceCalendar.days(from: days.start, to: date) < days.today
     }
 
     private func upcomingDetail(_ item: ChargeItem, days: CurveDays) -> String {
-        if pendingChargeIdsThisPeriod.contains(item.id) { return "En attente à la banque" }
+        if pendingIds.contains(item.id) { return "En attente à la banque" }
         guard let date = dueDate(item) else { return item.frequency.label }
         // Déjà passée, mais pas encore au jour choisi sur la courbe.
-        if effectivePaidChargeIdsThisPeriod.contains(item.id) { return "Passée le \(CurveDates.short(date))" }
+        if paidIds.contains(item.id) { return "Passée le \(CurveDates.short(date))" }
         let day = RecurrenceCalendar.days(from: days.start, to: date)
         if day < days.today { return "En retard, prévue le \(CurveDates.short(date))" }
         let text = day == days.today ? "Aujourd’hui" : CurveDates.short(date).capitalizedFirst
@@ -1338,7 +1056,7 @@ extension ChargesView {
     private func curveRow(
         _ item: ChargeItem, detail: String, needsAttention: Bool = false, date: Date? = nil, isEnded: Bool = false
     ) -> some View {
-        let isPaid = effectivePaidChargeIdsThisPeriod.contains(item.id)
+        let isPaid = paidIds.contains(item.id)
         return Button {
             if item.isPlanned {
                 openPlannedRefundEditor(id: item.id)
@@ -1374,7 +1092,7 @@ extension ChargesView {
             if item.isPlanned {
                 Button(role: .destructive) {
                     PlannedRefundStore.remove(id: item.id)
-                    recomputeChargeCaches()
+                    recomputeCharges()
                     AppEventBus.shared.emitTransactionsChanged()
                 } label: {
                     Label("Supprimer", systemImage: "trash")

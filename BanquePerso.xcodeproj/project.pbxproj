@@ -59,6 +59,7 @@
 		DE0DA7A5EED0000000000035 /* SharedAccount.swift in Sources */ = {isa = PBXBuildFile; fileRef = DE0DA7A5EED0000000000034 /* SharedAccount.swift */; };
 		DE0DA7A5EED0000000000033 /* SmartAlerts.swift in Sources */ = {isa = PBXBuildFile; fileRef = DE0DA7A5EED0000000000032 /* SmartAlerts.swift */; };
 		DE0DA7A5EED0000000000031 /* RecurringForecast.swift in Sources */ = {isa = PBXBuildFile; fileRef = DE0DA7A5EED0000000000030 /* RecurringForecast.swift */; };
+		C0BBE000000000000000A028 /* RecurringCharges.swift in Sources */ = {isa = PBXBuildFile; fileRef = C0BBE000000000000000A027 /* RecurringCharges.swift */; };
 		DE0DA7A5EED0000000000006 /* BankBalanceJournal.swift in Sources */ = {isa = PBXBuildFile; fileRef = DE0DA7A5EED0000000000005 /* BankBalanceJournal.swift */; };
 		6E52A529626A73E14C2810B0 /* Transaction.swift in Sources */ = {isa = PBXBuildFile; fileRef = D9BAEBB0567F435F4B8A592D /* Transaction.swift */; };
 		82C47DA2628034393C8D57B8 /* TransactionRowView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 84720036E2F06FAE5CE02DD3 /* TransactionRowView.swift */; };
@@ -280,6 +281,7 @@
 		DE0DA7A5EED0000000000034 /* SharedAccount.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SharedAccount.swift; sourceTree = "<group>"; };
 		DE0DA7A5EED0000000000032 /* SmartAlerts.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SmartAlerts.swift; sourceTree = "<group>"; };
 		DE0DA7A5EED0000000000030 /* RecurringForecast.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = RecurringForecast.swift; sourceTree = "<group>"; };
+		C0BBE000000000000000A027 /* RecurringCharges.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = RecurringCharges.swift; sourceTree = "<group>"; };
 		DE0DA7A5EED0000000000005 /* BankBalanceJournal.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = BankBalanceJournal.swift; sourceTree = "<group>"; };
 		63485C8E7B0B472944FED155 /* BanquePerso.entitlements */ = {isa = PBXFileReference; lastKnownFileType = text.plist.entitlements; path = BanquePerso.entitlements; sourceTree = "<group>"; };
 		64CEC85F9E60627252D620A1 /* DashboardView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = DashboardView.swift; sourceTree = "<group>"; };
@@ -632,6 +634,7 @@
 				DE0DA7A5EED0000000000034 /* SharedAccount.swift */,
 				DE0DA7A5EED0000000000032 /* SmartAlerts.swift */,
 				DE0DA7A5EED0000000000030 /* RecurringForecast.swift */,
+				C0BBE000000000000000A027 /* RecurringCharges.swift */,
 				DE0DA7A5EED0000000000013 /* SimulatedBankRunner.swift */,
 				DE0DA7A5EED0000000000011 /* SimulatedBank.swift */,
 				PRFPST00001FR /* ProfilePreferencesStore.swift */,
@@ -1034,6 +1037,7 @@
 				DE0DA7A5EED0000000000035 /* SharedAccount.swift in Sources */,
 				DE0DA7A5EED0000000000033 /* SmartAlerts.swift in Sources */,
 				DE0DA7A5EED0000000000031 /* RecurringForecast.swift in Sources */,
+				C0BBE000000000000000A028 /* RecurringCharges.swift in Sources */,
 				DE0DA7A5EED0000000000016 /* SimulatedBankView.swift in Sources */,
 				DE0DA7A5EED0000000000014 /* SimulatedBankRunner.swift in Sources */,
 				DE0DA7A5EED0000000000012 /* SimulatedBank.swift in Sources */,
