@@ -14,6 +14,8 @@ final class PortfolioViewModel {
     // MARK: - État publié
 
     var finaryPositions: [String: [FinaryPosition]] = [:]
+    /// Jour depuis lequel les quantités d'un compte n'ont pas changé chez Finary.
+    var quantitiesSince: [String: Date] = [:]
     var isFinaryLoading = false
     var portfolioSummary: FinaryAPIService.FinaryPortfolioSummary?
     var isSummaryLoading = false
@@ -72,8 +74,18 @@ final class PortfolioViewModel {
         return finaryTotal - closest.total
     }
 
+    /// Avec des lignes au cours du jour, le résumé de Finary (figé à sa dernière synchro) ne correspond plus au total affiché.
+    private func quotedEvolution(daysAgo: Int, snapshots: [PortfolioSnapshot], finaryTotal: Double) -> Double? {
+        guard finaryPositions.values.contains(where: { $0.contains { $0.quotedAt != nil } }),
+              let day = Calendar.current.date(byAdding: .day, value: -daysAgo, to: .now),
+              let snapshot = snapshots.last(where: { Calendar.current.isDate($0.date, inSameDayAs: day) }) else { return nil }
+        return finaryTotal - snapshot.total
+    }
+
     func localPeriodEvolution(snapshots: [PortfolioSnapshot], finaryTotal: Double) -> Double? {
         switch selectedPeriod {
+        case "1d":  return quotedEvolution(daysAgo: 1, snapshots: snapshots, finaryTotal: finaryTotal)
+        case "1w":  return quotedEvolution(daysAgo: 7, snapshots: snapshots, finaryTotal: finaryTotal)
         case "1m":  return localEvolution(daysAgo: 30, snapshots: snapshots, finaryTotal: finaryTotal)
         case "3m":  return localEvolution(daysAgo: 90, snapshots: snapshots, finaryTotal: finaryTotal)
         case "1y":  return localEvolution(daysAgo: 365, snapshots: snapshots, finaryTotal: finaryTotal)
@@ -137,19 +149,21 @@ final class PortfolioViewModel {
         guard !isRefreshing else { return }
         isRefreshing = true
         defer { isRefreshing = false }
+        let profileId = ProfileStore.shared.activeProfile.id
 
         if FinaryAPIService.hasStoredToken, let modelContext {
             _ = await FinaryAPIService.refreshJWT()
-            if case .failure(let err) = await FinaryAPIService.syncAccounts(modelContext: modelContext) {
+            if case .failure(let err) = await FinaryAPIService.syncAccounts(modelContext: modelContext, profileId: profileId) {
                 AppLogger.api.warning("Bourse : sync des soldes Finary échouée — \(err.errorDescription ?? "inconnue", privacy: .public)")
             }
         }
 
         let visibleFinaryAccounts = currentVisibleFinaryAccounts()
         await withTaskGroup(of: Void.self) { group in
-            group.addTask { await self.loadFinaryPositions(visibleAccounts: visibleFinaryAccounts) }
+            group.addTask { await self.loadFinaryPositions(visibleAccounts: visibleFinaryAccounts, profileId: profileId) }
             group.addTask { await self.loadPortfolioSummary() }
         }
+        await refreshQuotes(visibleAccounts: visibleFinaryAccounts, profileId: profileId)
         saveSnapshotIfNeeded(
             finaryTotal: visibleFinaryAccounts.reduce(0) { $0 + $1.balance },
             snapshots: snapshots,
@@ -176,7 +190,35 @@ final class PortfolioViewModel {
         }
     }
 
-    func loadFinaryPositions(visibleAccounts: [FinaryAccount]) async {
+    /// Lignes déjà connues, au dernier cours lu : affichées sans attendre le réseau.
+    func showKnownPositions(accounts: [FinaryAccount], profileId: UUID) {
+        let book = MarketBook.load(profileId: profileId)
+        for account in accounts {
+            guard let holdings = book.accounts[account.id], !holdings.positions.isEmpty,
+                  let valued = book.valued(account.id) else { continue }
+            finaryPositions[account.id] = valued.positions
+            quantitiesSince[account.id] = holdings.quantitiesSince
+            if account.balance != valued.balance { account.balance = valued.balance }
+            if let gain = valued.gain, account.upnl != gain { account.upnl = gain }
+            if let buyingValue = holdings.buyingValue, account.buyingValue != buyingValue { account.buyingValue = buyingValue }
+        }
+    }
+
+    /// Cours du jour des titres détenus. En cas de panne, les derniers montants connus restent affichés.
+    private func refreshQuotes(visibleAccounts: [FinaryAccount], profileId: UUID) async {
+        let book = MarketBook.load(profileId: profileId)
+        let isins = book.isins(of: visibleAccounts.map(\.id))
+        guard !isins.isEmpty else { return }
+        let reading = await MarketQuoteService.fetch(isins: isins, symbols: book.symbols)
+        MarketBook.update(profileId: profileId) { book in
+            book.quotes.merge(reading.quotes) { $1 }
+            book.symbols.merge(reading.symbols) { $1 }
+        }
+        showKnownPositions(accounts: visibleAccounts, profileId: profileId)
+        modelContext?.safeSave(origin: "PortfolioViewModel.refreshQuotes")
+    }
+
+    func loadFinaryPositions(visibleAccounts: [FinaryAccount], profileId: UUID) async {
         guard FinaryAPIService.hasStoredToken, !visibleAccounts.isEmpty else { return }
         isFinaryLoading = true
         defer { isFinaryLoading = false }
@@ -199,18 +241,21 @@ final class PortfolioViewModel {
             return collected
         }
 
-        for item in results {
-            finaryPositions[item.id] = item.positions
-            if let acc = visibleAccounts.first(where: { $0.id == item.id }) {
-                if item.upnl != nil || item.buyingValue != nil {
-                    acc.upnl = item.upnl
-                    acc.buyingValue = item.buyingValue
-                }
+        let book = MarketBook.update(profileId: profileId) { book in
+            for item in results {
+                book.receive(positions: item.positions, gain: item.upnl, buyingValue: item.buyingValue, accountId: item.id)
             }
         }
-        if results.contains(where: { $0.upnl != nil || $0.buyingValue != nil }) {
-            modelContext?.safeSave()
+        // Compte absent du carnet (devise étrangère) : montants de Finary tels quels.
+        for item in results where book.accounts[item.id] == nil {
+            finaryPositions[item.id] = item.positions
+            if let account = visibleAccounts.first(where: { $0.id == item.id }), item.upnl != nil || item.buyingValue != nil {
+                account.upnl = item.upnl
+                account.buyingValue = item.buyingValue
+            }
         }
+        showKnownPositions(accounts: visibleAccounts, profileId: profileId)
+        modelContext?.safeSave(origin: "PortfolioViewModel.loadFinaryPositions")
     }
 
     // MARK: - Snapshots

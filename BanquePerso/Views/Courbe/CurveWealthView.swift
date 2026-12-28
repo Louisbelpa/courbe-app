@@ -16,6 +16,10 @@ struct CurveWealthView: View {
     @State private var accountToRename: Account?
     /// Quatre derniers chiffres de l'IBAN, par identifiant de compte bancaire.
     @State private var accountEndings: [String: String] = [:]
+    /// Finary vient d'être ouvert pour resynchroniser : relire au retour dans l'app.
+    @State private var isAwaitingFinary = false
+    @Environment(\.openURL) private var openURL
+    @Environment(\.scenePhase) private var scenePhase
     @Environment(\.modelContext) private var modelContext
     @Environment(ProfilePreferences.self) private var prefs
     @Environment(ProfileManager.self) private var profileManager
@@ -93,6 +97,11 @@ struct CurveWealthView: View {
         .sheet(item: $accountToRename) { account in
             NavigationStack { AccountEditView(account: account) }
         }
+        .onChange(of: scenePhase) { _, phase in
+            guard phase == .active, isAwaitingFinary else { return }
+            isAwaitingFinary = false
+            Task { await refreshMarket() }
+        }
         .onAppear { DashboardViewModel.loadIfNeeded(for: profile, profileManager: profileManager) }
         .task {
             accountEndings = EnableBankingService.loadCachedAccounts(profileId: profile.id.uuidString)
@@ -100,6 +109,7 @@ struct CurveWealthView: View {
                     if let iban = account.iban, iban.count > 8 { endings[account.uid] = String(iban.suffix(4)) }
                 }
             portfolio.modelContext = modelContext
+            if hasMarket { portfolio.showKnownPositions(accounts: investments, profileId: profile.id) }
             guard hasMarket, portfolio.shouldAutoRefresh else { return }
             await refreshMarket()
         }
@@ -208,6 +218,16 @@ struct CurveWealthView: View {
                     CurveRow(title: investments.isEmpty ? "Connecter la bourse" : "Performances de la bourse", showsChevron: true, icon: "chart.pie")
                 }
                 .buttonStyle(.plain)
+                if hasMarket {
+                    Button {
+                        guard let url = URL(string: "https://app.finary.com") else { return }
+                        isAwaitingFinary = true
+                        openURL(url)
+                    } label: {
+                        CurveRow(title: "Resynchroniser dans Finary", showsChevron: true, icon: "arrow.triangle.2.circlepath")
+                    }
+                    .buttonStyle(.plain)
+                }
             }
             if profile.showEpargne {
                 link("Évolution de l’épargne", icon: "chart.xyaxis.line") { EpargneDetailView() }
@@ -245,7 +265,7 @@ struct CurveWealthView: View {
 
     private func marketRow(_ account: FinaryAccount) -> some View {
         NavigationLink {
-            FinaryAccountDetailView(account: account, positions: portfolio.finaryPositions[account.id] ?? [])
+            FinaryAccountDetailView(account: account, positions: portfolio.finaryPositions[account.id] ?? [], quantitiesSince: portfolio.quantitiesSince[account.id])
                 .toolbarVisibility(.visible, for: .navigationBar)
         } label: {
             let gain = account.upnl ?? 0

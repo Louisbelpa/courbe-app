@@ -6,7 +6,7 @@ import os
 
 // MARK: - Position boursière (ligne d'un compte PEA/CTO)
 
-struct FinaryPosition: Identifiable {
+struct FinaryPosition: Identifiable, Codable {
     let id: String
     let securityName: String
     let symbol: String?
@@ -20,9 +20,24 @@ struct FinaryPosition: Identifiable {
     let unrealizedPnl: Double
     /// Plus-value latente en % (0.15 = 15%).
     let unrealizedPnlRate: Double
+    /// Date du cours public utilisé ; nil si le montant est celui de Finary.
+    var quotedAt: Date?
 
     var costBasis: Double { quantity * buyingPrice }
     var gainLossColor: Bool { unrealizedPnl >= 0 }
+
+    /// Même ligne au nouveau cours : la quantité et le prix d'achat ne changent pas.
+    func revalued(price: Double, at date: Date) -> FinaryPosition {
+        let value = quantity * price
+        let gain = unrealizedPnl + value - valuation
+        return FinaryPosition(
+            id: id, securityName: securityName, symbol: symbol, isin: isin,
+            securityType: securityType, quantity: quantity, currentPrice: price,
+            buyingPrice: buyingPrice, valuation: value,
+            unrealizedPnl: gain, unrealizedPnlRate: costBasis > 0 ? gain / costBasis : unrealizedPnlRate,
+            quotedAt: date
+        )
+    }
 }
 
 struct FinaryHoldingAccount: Codable {
@@ -560,7 +575,7 @@ enum FinaryAPIService {
     // MARK: Sync dans SwiftData
 
     @MainActor
-    static func syncAccounts(modelContext: ModelContext) async -> Result<Int, FinaryAPIError> {
+    static func syncAccounts(modelContext: ModelContext, profileId: UUID) async -> Result<Int, FinaryAPIError> {
         let result = await fetchHoldingsAccounts()
         switch result {
         case .failure(let err):
@@ -569,10 +584,18 @@ enum FinaryAPIService {
             let existing = (try? modelContext.fetch(FetchDescriptor<FinaryAccount>())) ?? []
             let byId = Dictionary(uniqueKeysWithValues: existing.map { ($0.id, $0) })
 
+            let book = MarketBook.update(profileId: profileId) { book in
+                for account in accounts where account.currency.code == "EUR" {
+                    book.receive(balance: account.balance, accountId: account.id)
+                }
+                if !accounts.isEmpty { book.keepOnly(Set(accounts.map(\.id))) }
+            }
+
             for account in accounts {
                 if let stored = byId[account.id] {
                     stored.name         = account.name
-                    stored.balance      = account.balance
+                    // Rien de neuf chez Finary : la valeur au cours du jour est gardée.
+                    stored.balance      = book.valued(account.id)?.balance ?? account.balance
                     stored.bankName     = account.institution?.name
                     stored.accountType  = account.bankAccountType?.name ?? account.type
                     stored.currencyCode = account.currency.code

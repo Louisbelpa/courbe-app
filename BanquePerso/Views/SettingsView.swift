@@ -348,6 +348,7 @@ struct SettingsView: View {
         UserDefaults.standard.removeObject(forKey: ProfileStore.defaultsKey("lastRefreshDate"))
         UserDefaults.standard.removeObject(forKey: ProfileStore.defaultsKey("portfolioLastRefreshDate"))
 
+        MarketBook.remove(profileId: ProfileStore.shared.activeProfile.id)
         FinaryAPIService.clearAllSessionData()
         EnableBankingService.disconnect(profileId: ProfileStore.shared.activeProfile.id.uuidString)
     }

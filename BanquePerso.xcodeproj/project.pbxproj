@@ -38,6 +38,7 @@
 		DE0DA7A5EED0000000000018 /* SimulatedBankTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = DE0DA7A5EED0000000000017 /* SimulatedBankTests.swift */; };
 		DE0DA7A5EED0000000000008 /* NewTransactionBadge.swift in Sources */ = {isa = PBXBuildFile; fileRef = DE0DA7A5EED0000000000007 /* NewTransactionBadge.swift */; };
 		DE0DA7A5EED000000000003F /* RecurringForecastTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = DE0DA7A5EED000000000003E /* RecurringForecastTests.swift */; };
+		C0BBE000000000000000A02C /* MarketBookTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = C0BBE000000000000000A02B /* MarketBookTests.swift */; };
 		DE0DA7A5EED000000000003D /* SharedAccountView.swift in Sources */ = {isa = PBXBuildFile; fileRef = DE0DA7A5EED000000000003C /* SharedAccountView.swift */; };
 		DE0DA7A5EED000000000003B /* SubscriptionsOverviewView.swift in Sources */ = {isa = PBXBuildFile; fileRef = DE0DA7A5EED000000000003A /* SubscriptionsOverviewView.swift */; };
 		DE0DA7A5EED0000000000039 /* ForecastCalendarView.swift in Sources */ = {isa = PBXBuildFile; fileRef = DE0DA7A5EED0000000000038 /* ForecastCalendarView.swift */; };
@@ -60,6 +61,7 @@
 		DE0DA7A5EED0000000000033 /* SmartAlerts.swift in Sources */ = {isa = PBXBuildFile; fileRef = DE0DA7A5EED0000000000032 /* SmartAlerts.swift */; };
 		DE0DA7A5EED0000000000031 /* RecurringForecast.swift in Sources */ = {isa = PBXBuildFile; fileRef = DE0DA7A5EED0000000000030 /* RecurringForecast.swift */; };
 		C0BBE000000000000000A028 /* RecurringCharges.swift in Sources */ = {isa = PBXBuildFile; fileRef = C0BBE000000000000000A027 /* RecurringCharges.swift */; };
+		C0BBE000000000000000A02A /* MarketBook.swift in Sources */ = {isa = PBXBuildFile; fileRef = C0BBE000000000000000A029 /* MarketBook.swift */; };
 		DE0DA7A5EED0000000000006 /* BankBalanceJournal.swift in Sources */ = {isa = PBXBuildFile; fileRef = DE0DA7A5EED0000000000005 /* BankBalanceJournal.swift */; };
 		6E52A529626A73E14C2810B0 /* Transaction.swift in Sources */ = {isa = PBXBuildFile; fileRef = D9BAEBB0567F435F4B8A592D /* Transaction.swift */; };
 		82C47DA2628034393C8D57B8 /* TransactionRowView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 84720036E2F06FAE5CE02DD3 /* TransactionRowView.swift */; };
@@ -258,6 +260,7 @@
 		DE0DA7A5EED0000000000017 /* SimulatedBankTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SimulatedBankTests.swift; sourceTree = "<group>"; };
 		DE0DA7A5EED0000000000007 /* NewTransactionBadge.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = NewTransactionBadge.swift; sourceTree = "<group>"; };
 		DE0DA7A5EED000000000003E /* RecurringForecastTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = RecurringForecastTests.swift; sourceTree = "<group>"; };
+		C0BBE000000000000000A02B /* MarketBookTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MarketBookTests.swift; sourceTree = "<group>"; };
 		DE0DA7A5EED000000000003C /* SharedAccountView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SharedAccountView.swift; sourceTree = "<group>"; };
 		DE0DA7A5EED000000000003A /* SubscriptionsOverviewView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SubscriptionsOverviewView.swift; sourceTree = "<group>"; };
 		DE0DA7A5EED0000000000038 /* ForecastCalendarView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ForecastCalendarView.swift; sourceTree = "<group>"; };
@@ -280,6 +283,7 @@
 		DE0DA7A5EED0000000000032 /* SmartAlerts.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SmartAlerts.swift; sourceTree = "<group>"; };
 		DE0DA7A5EED0000000000030 /* RecurringForecast.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = RecurringForecast.swift; sourceTree = "<group>"; };
 		C0BBE000000000000000A027 /* RecurringCharges.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = RecurringCharges.swift; sourceTree = "<group>"; };
+		C0BBE000000000000000A029 /* MarketBook.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MarketBook.swift; sourceTree = "<group>"; };
 		DE0DA7A5EED0000000000005 /* BankBalanceJournal.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = BankBalanceJournal.swift; sourceTree = "<group>"; };
 		63485C8E7B0B472944FED155 /* BanquePerso.entitlements */ = {isa = PBXFileReference; lastKnownFileType = text.plist.entitlements; path = BanquePerso.entitlements; sourceTree = "<group>"; };
 		64CEC85F9E60627252D620A1 /* DashboardView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = DashboardView.swift; sourceTree = "<group>"; };
@@ -631,6 +635,7 @@
 				DE0DA7A5EED0000000000032 /* SmartAlerts.swift */,
 				DE0DA7A5EED0000000000030 /* RecurringForecast.swift */,
 				C0BBE000000000000000A027 /* RecurringCharges.swift */,
+				C0BBE000000000000000A029 /* MarketBook.swift */,
 				DE0DA7A5EED0000000000013 /* SimulatedBankRunner.swift */,
 				DE0DA7A5EED0000000000011 /* SimulatedBank.swift */,
 				PRFPST00001FR /* ProfilePreferencesStore.swift */,
@@ -684,6 +689,7 @@
 				C0BBE000000000000000000F /* CurveDataTests.swift */,
 				C0BBE000000000000000B04D /* ProjetCalculsTests.swift */,
 				DE0DA7A5EED000000000003E /* RecurringForecastTests.swift */,
+				C0BBE000000000000000A02B /* MarketBookTests.swift */,
 				DCOST00001FR /* DashboardCarryOverStoreTests.swift */,
 				EBTST00001FR /* EnableBankingServiceTests.swift */,
 				TXVMT00001FR /* TransactionListViewModelTests.swift */,
@@ -923,6 +929,7 @@
 				C0BBE0000000000000000010 /* CurveDataTests.swift in Sources */,
 				C0BBE000000000000000B04E /* ProjetCalculsTests.swift in Sources */,
 				DE0DA7A5EED000000000003F /* RecurringForecastTests.swift in Sources */,
+				C0BBE000000000000000A02C /* MarketBookTests.swift in Sources */,
 				DCOST00001BF /* DashboardCarryOverStoreTests.swift in Sources */,
 				EBTST00001BF /* EnableBankingServiceTests.swift in Sources */,
 				TXVMT00001BF /* TransactionListViewModelTests.swift in Sources */,
@@ -1032,6 +1039,7 @@
 				DE0DA7A5EED0000000000033 /* SmartAlerts.swift in Sources */,
 				DE0DA7A5EED0000000000031 /* RecurringForecast.swift in Sources */,
 				C0BBE000000000000000A028 /* RecurringCharges.swift in Sources */,
+				C0BBE000000000000000A02A /* MarketBook.swift in Sources */,
 				DE0DA7A5EED0000000000016 /* SimulatedBankView.swift in Sources */,
 				DE0DA7A5EED0000000000014 /* SimulatedBankRunner.swift in Sources */,
 				DE0DA7A5EED0000000000012 /* SimulatedBank.swift in Sources */,

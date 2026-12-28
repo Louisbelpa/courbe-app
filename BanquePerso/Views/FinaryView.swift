@@ -617,7 +617,9 @@ struct FinaryView: View {
     private func performSync() async {
         guard syncStatus != .syncing else { return }
         syncStatus = .syncing
-        let result = await FinaryAPIService.syncAccounts(modelContext: modelContext)
+        let result = await FinaryAPIService.syncAccounts(
+            modelContext: modelContext, profileId: ProfileStore.shared.activeProfile.id
+        )
         switch result {
         case .success(let count):
             syncStatus = .success(count: count)

@@ -35,6 +35,9 @@ enum UserDefaultsKeys {
     /// Dernier rafraîchissement du portefeuille (Date).
     static let portfolioLastRefreshDate = "portfolioLastRefreshDate"
 
+    /// Lignes de bourse reçues de Finary et derniers cours (Data, `MarketBook`).
+    static let marketBook = "marketBook"
+
     /// Mots-clés salaire personnalisés (Array<String>).
     static let customSalaryKeywords = "customSalaryKeywords"
 

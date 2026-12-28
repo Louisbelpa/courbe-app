@@ -92,6 +92,7 @@ struct PortfolioView: View {
             .appPageHeader()
             .onAppear {
                 vm.modelContext = modelContext
+                vm.showKnownPositions(accounts: finaryAccounts.filter { !$0.isHidden && $0.isInvestment }, profileId: ProfileStore.shared.activeProfile.id)
                 refreshPortfolioCaches()
                 // À chaque retour sur l'onglet (throttle 5 min), pas seulement au premier affichage.
                 guard vm.shouldAutoRefresh else { return }
@@ -291,7 +292,7 @@ struct PortfolioView: View {
         let evo: Double? = {
             switch vm.selectedPeriod {
             case "1d", "1w":
-                return vm.portfolioSummary?.investmentPeriodEvolution ?? vm.portfolioSummary?.periodEvolution
+                return cachedLocalPeriodEvolution ?? vm.portfolioSummary?.investmentPeriodEvolution ?? vm.portfolioSummary?.periodEvolution
             default:
                 return cachedLocalPeriodEvolution
             }
@@ -347,7 +348,7 @@ struct PortfolioView: View {
                     let positions = vm.finaryPositions[account.id] ?? []
                     let pnl = account.upnl ?? (positions.isEmpty ? nil : positions.reduce(0) { $0 + $1.unrealizedPnl })
                     NavigationLink {
-                        FinaryAccountDetailView(account: account, positions: positions)
+                        FinaryAccountDetailView(account: account, positions: positions, quantitiesSince: vm.quantitiesSince[account.id])
                     } label: {
                         accountCard(
                             account: account,
@@ -607,6 +608,7 @@ struct PortfolioView: View {
 struct FinaryAccountDetailView: View {
     let account: FinaryAccount
     let positions: [FinaryPosition]
+    var quantitiesSince: Date?
     @Environment(ProfilePreferences.self) private var prefs
     private var maskAmounts: Bool { prefs.maskAmounts }
 
@@ -620,6 +622,22 @@ struct FinaryAccountDetailView: View {
               let bv = account.buyingValue ?? (positions.isEmpty ? nil : positions.reduce(0) { $0 + $1.costBasis }),
               bv > 0 else { return nil }
         return upnl / bv * 100
+    }
+
+    /// « 28 déc. », ou le nombre de lignes suivies si certaines n'ont pas de cours public.
+    private var quoteLabel: String {
+        let dates = positions.compactMap(\.quotedAt)
+        guard let latest = dates.max() else { return "Ceux de Finary" }
+        let day = CurveDates.dayShort(latest)
+        return dates.count == positions.count ? day : "\(day) (\(dates.count) lignes sur \(positions.count))"
+    }
+
+    private func infoRow(_ title: String, _ value: String) -> some View {
+        HStack {
+            Text(title).foregroundStyle(AppDesign.captionColor)
+            Spacer()
+            Text(value).foregroundStyle(AppDesign.bodyColor)
+        }
     }
 
     var body: some View {
@@ -670,6 +688,12 @@ struct FinaryAccountDetailView: View {
                         Spacer()
                         Text(bank)
                             .foregroundStyle(AppDesign.bodyColor)
+                    }
+                }
+                if !positions.isEmpty {
+                    infoRow("Cours", quoteLabel)
+                    if let quantitiesSince {
+                        infoRow("Quantités inchangées depuis", CurveDates.dayShort(quantitiesSince))
                     }
                 }
             }
