@@ -275,11 +275,6 @@ enum EnableBankingService {
         "ebSessionValidUntil_\(profileId)"
     }
 
-    /// Date d'expiration de la session EB du profil courant (nil si inconnue/absente).
-    static var sessionValidUntil: Date? {
-        sessionValidUntil(profileId: ProfileStore.shared.activeProfile.id.uuidString)
-    }
-
     static func sessionValidUntil(profileId: String) -> Date? {
         let ts = UserDefaults.standard.double(forKey: sessionValidUntilKey(profileId: profileId))
         return ts > 0 ? Date(timeIntervalSince1970: ts) : nil
@@ -290,12 +285,6 @@ enum EnableBankingService {
               let validUntil = sessionValidUntil(profileId: profileId) else { return nil }
         let days = Calendar.current.dateComponents([.day], from: Date(), to: validUntil).day ?? 0
         return max(0, days)
-    }
-
-    /// True si la session expire dans ≤ 7 jours (ou est déjà expirée).
-    static var sessionExpiresSoon: Bool {
-        guard let days = daysUntilSessionExpiry else { return false }
-        return days <= 7
     }
 
     static func saveSessionValidUntil(_ date: Date, profileId: String) {
