@@ -5,6 +5,7 @@ name: iOS
 #   [preprod]    → « Banque Préprod », app séparée avec ses propres données
 #   [sans-tests] → pas de tests ni de captures, seulement l'envoi (code déjà vérifié au passage précédent)
 #   [captures]   → captures des écrans avec des données fictives (artefact « captures »)
+# Un commit vide ne déclenche rien : il faut un fichier modifié dans les dossiers ci-dessous.
 # Secrets requis pour TestFlight : ASC_KEY_ID, ASC_ISSUER_ID, ASC_KEY_P8 (clé App Store Connect, rôle Admin).
 on:
   push:
