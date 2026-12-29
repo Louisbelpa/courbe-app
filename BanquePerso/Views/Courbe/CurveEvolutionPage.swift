@@ -68,14 +68,14 @@ struct CurveEvolutionPage<Content: View>: View {
             return CurveReading(
                 label: "\(label), le \(CurveDates.short(point.date))",
                 value: point.value.wholeEuros,
-                figures: figures("Depuis ce jour", change: total - point.value, total: total)
+                figures: changeFigures("Depuis ce jour", change: total - point.value, total: total)
             )
         }
-        let figures = change.map { figures(Self.since(period), change: $0, total: total) } ?? []
+        let figures = change.map { changeFigures(Self.since(period), change: $0, total: total) } ?? []
         return CurveReading(label: label, value: total.currencyFormatted, figures: figures + (extraFigure.map { [$0] } ?? []))
     }
 
-    private func figures(_ label: String, change: Double, total: Double) -> [CurveFigure] {
+    private func changeFigures(_ label: String, change: Double, total: Double) -> [CurveFigure] {
         let start = total - change
         return [CurveFigure(label: label, value: CurveChange.amount(change))]
             + (showsPercent && start > 0 ? [CurveFigure(label: "Soit", value: CurveChange.percent(change / start))] : [])
