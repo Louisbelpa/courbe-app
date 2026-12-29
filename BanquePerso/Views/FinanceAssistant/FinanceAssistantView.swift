@@ -101,7 +101,12 @@ struct FinanceAssistantView: View {
             .offset(y: contentVisible ? 0 : 18)
             .scaleEffect(contentVisible ? 1 : 0.985)
             .onAppear {
+                #if DEBUG
+                // La demande d'accès au micro cacherait les captures.
+                if ScreenshotPage.requested == nil { voice.requestPermissionsIfNeeded() }
+                #else
                 voice.requestPermissionsIfNeeded()
+                #endif
                 loadConversationIndex()
                 withAnimation(.spring(response: 0.42, dampingFraction: 0.88)) {
                     contentVisible = true

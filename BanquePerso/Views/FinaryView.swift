@@ -386,7 +386,7 @@ struct FinaryView: View {
                 ForEach(sortedFinaryAccounts) { account in
                     CurveRow(
                         title: account.name,
-                        detail: account.isHidden ? "Masqué partout" : account.displaySubtitle,
+                        detail: account.isHidden ? "Masqué partout" : subtitle(account),
                         value: account.balance.currencyFormatted,
                         valueColor: account.balance < 0 ? CurvePalette.problem : CurvePalette.ink,
                         isMasked: prefs.maskAmounts,
@@ -431,6 +431,11 @@ struct FinaryView: View {
         .scrollContentBackground(.hidden)
         .background(CurvePalette.background)
         .task { if !showsSampleAccounts { await performSync() } }
+    }
+
+    /// Sans le code brut du type (« pea »), déjà dit par le nom.
+    private func subtitle(_ account: FinaryAccount) -> String? {
+        account.displaySubtitle.flatMap { $0 == account.accountType ? nil : $0 }
     }
 
     private func curveMessage(_ title: String, _ detail: String) -> some View {

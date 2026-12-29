@@ -515,6 +515,7 @@ struct CurveBalanceView: View {
             total: dashboard.displayBalance,
             history: history,
             change: history.first.map { dashboard.displayBalance - $0.value },
+            showsPercent: false,
             periods: ["1m", "3m", "1y", "max"],
             period: $period
         ) {

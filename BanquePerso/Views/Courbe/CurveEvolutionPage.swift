@@ -12,6 +12,8 @@ struct CurveEvolutionPage<Content: View>: View {
     /// Évolution sur la période ; nil si elle n'est pas connue.
     let change: Double?
     var extraFigure: CurveFigure?
+    /// Inutile pour un compte courant : son solde repart de presque rien chaque mois.
+    var showsPercent = true
     let periods: [String]
     @Binding var period: String
     @ViewBuilder let content: () -> Content
@@ -66,17 +68,17 @@ struct CurveEvolutionPage<Content: View>: View {
             return CurveReading(
                 label: "\(label), le \(CurveDates.short(point.date))",
                 value: point.value.wholeEuros,
-                figures: Self.figures("Depuis ce jour", change: total - point.value, total: total)
+                figures: figures("Depuis ce jour", change: total - point.value, total: total)
             )
         }
-        let figures = change.map { Self.figures(Self.since(period), change: $0, total: total) } ?? []
+        let figures = change.map { figures(Self.since(period), change: $0, total: total) } ?? []
         return CurveReading(label: label, value: total.currencyFormatted, figures: figures + (extraFigure.map { [$0] } ?? []))
     }
 
-    private static func figures(_ label: String, change: Double, total: Double) -> [CurveFigure] {
+    private func figures(_ label: String, change: Double, total: Double) -> [CurveFigure] {
         let start = total - change
         return [CurveFigure(label: label, value: CurveChange.amount(change))]
-            + (start > 0 ? [CurveFigure(label: "Soit", value: CurveChange.percent(change / start))] : [])
+            + (showsPercent && start > 0 ? [CurveFigure(label: "Soit", value: CurveChange.percent(change / start))] : [])
     }
 
     private static func name(_ period: String) -> String {

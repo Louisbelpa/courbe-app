@@ -417,6 +417,7 @@ struct AccountTransactionsView: View {
             total: calculatedBalance,
             history: history,
             change: history.first.map { calculatedBalance - $0.value },
+            showsPercent: account.isSavings,
             periods: Self.curvePeriods,
             period: $selectedLivretPeriod
         ) {
