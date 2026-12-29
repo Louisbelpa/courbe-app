@@ -2,7 +2,7 @@ import SwiftUI
 import SwiftData
 import Charts
 
-/// Affiche le solde d’un livret et la liste des mouvements (débits / virements) sur ce compte.
+/// Solde d’un compte, son évolution et ses opérations.
 struct AccountTransactionsView: View {
     @Environment(\.modelContext) private var modelContext
     @Environment(AppEventBus.self) private var appEventBus
@@ -35,6 +35,7 @@ struct AccountTransactionsView: View {
     @State private var cachedAccountTransactions: [Transaction] = []
     @State private var cachedSortedGrouped: [(String, [Transaction])] = []
     @State private var cachedCalculatedBalance: Double = 0
+    @State private var curveRows: [CurveLine] = []
     @State private var cachedRecurringChargeKeys: Set<String> = []
     private var recurringChargeKeys: Set<String> { cachedRecurringChargeKeys }
 
@@ -64,12 +65,21 @@ struct AccountTransactionsView: View {
         return tx.amount
     }
 
+    /// Montant signé d'une opération pour ce compte : positif quand l'argent y arrive.
+    private func signedAmount(_ tx: Transaction) -> Double {
+        if isManualLivretA { return signedAmountForLivret(tx) }
+        if tx.creditedToManualAccountId == account.id { return tx.amount }
+        return tx.type == .income ? tx.amount : -tx.amount
+    }
+
     /// Transactions du compte (lecture depuis le cache mis à jour dans onAppear/onChange).
     private var accountTransactions: [Transaction] { cachedAccountTransactions }
 
     private func updateAccountTransactionsCache() {
         let list: [Transaction]
         let accountId = account.id
+        // Une opération tout juste supprimée peut encore figurer dans la requête : la lire ferait planter.
+        let allTransactions = self.allTransactions.filter { $0.modelContext != nil }
         // Single pass through allTransactions (au lieu de 2-3 passes séparées)
         if isManualLivretA {
             list = allTransactions.filter { tx in
@@ -104,23 +114,12 @@ struct AccountTransactionsView: View {
             let asOf = account.manualBalanceAsOfDate ?? .distantPast
             cachedCalculatedBalance = account.balance + list
                 .filter { $0.date >= asOf }
-                .reduce(0) { sum, tx in
-                    let signed: Double
-                    if tx.creditedToManualAccountId == account.id {
-                        signed = tx.amount
-                    } else if tx.debitedFromManualAccountId == account.id || tx.type == .income {
-                        signed = -tx.amount
-                    } else {
-                        signed = tx.amount
-                    }
-                    return sum + signed
-                }
+                .reduce(0) { $0 + signedAmountForLivret($1) }
         } else {
-            cachedCalculatedBalance = list.filter { !$0.isHidden }.reduce(0) { sum, t in
-                if t.creditedToManualAccountId == account.id { return sum + t.amount }
-                return sum + (t.type == .income ? t.amount : -t.amount)
-            }
+            // Solde donné par la banque, comme dans Patrimoine : les opérations importées ne le reconstituent pas.
+            cachedCalculatedBalance = account.balance
         }
+        if CurveDesign.isActive { curveRows = list.map(curveRow) }
     }
 
     private func groupKey(for t: Transaction) -> String {
@@ -185,82 +184,16 @@ struct AccountTransactionsView: View {
     /// Solde (lecture depuis le cache).
     private var calculatedBalance: Double { cachedCalculatedBalance }
 
-    /// Points du graphique d’évolution du solde du livret selon la période.
+    /// Points du graphique d’évolution du solde selon la période.
     private func computeLivretChartPoints() -> [EvolutionChartPoint] {
-        let cal = Calendar.current
-        let days: Int? = {
-            switch selectedLivretPeriod {
-            case "1d": return 2
-            case "1w": return 7
-            case "1m": return 30
-            case "3m": return 90
-            case "1y": return 365
-            case "max": return nil
-            default: return nil
-            }
-        }()
-        let rangeStart: Date
-        if let d = days, let start = cal.date(byAdding: .day, value: -d, to: Date()) {
-            rangeStart = cal.startOfDay(for: start)
-        } else {
-            let visibleForRange = isManualLivretA ? accountTransactions : accountTransactions.filter { !$0.isHidden }
-            let firstTx = visibleForRange.min(by: { $0.date < $1.date })
-            rangeStart = firstTx.map { cal.startOfDay(for: $0.date) } ?? cal.date(byAdding: .day, value: -30, to: Date())!
-        }
-        let today = cal.startOfDay(for: Date())
-        let txs = (isManualLivretA ? accountTransactions : accountTransactions.filter { !$0.isHidden })
-            .sorted(by: { $0.date < $1.date })
-        let balance = calculatedBalance
-
-        if txs.isEmpty {
-            if balance > 0, let yesterday = cal.date(byAdding: .day, value: -1, to: today) {
-                return [
-                    EvolutionChartPoint(date: yesterday, value: balance),
-                    EvolutionChartPoint(date: today, value: balance)
-                ]
-            }
-            return []
-        }
-
-        var prefixSum: [Double] = [0]
-        for tx in txs {
-            let signed: Double
-            if tx.creditedToManualAccountId == account.id { signed = tx.amount }
-            else if tx.debitedFromManualAccountId == account.id || tx.type == .income { signed = -tx.amount }
-            else { signed = tx.amount }
-            prefixSum.append((prefixSum.last ?? 0) + signed)
-        }
-        let totalNet = prefixSum.last ?? 0
-
-        var datesToCompute: [Date] = []
-        var d = rangeStart
-        while d <= today {
-            datesToCompute.append(d)
-            d = cal.date(byAdding: .day, value: 1, to: d) ?? d
-        }
-        if datesToCompute.count > 180 {
-            let step = max(1, datesToCompute.count / 180)
-            datesToCompute = datesToCompute.enumerated().compactMap { $0.offset % step == 0 ? $0.element : nil }
-        }
-
-        var points: [EvolutionChartPoint] = []
-        var txIndex = 0
-        for date in datesToCompute {
-            let startOfDay = cal.startOfDay(for: date)
-            guard let endOfDay = cal.date(byAdding: .day, value: 1, to: startOfDay) else { continue }
-            while txIndex < txs.count && txs[txIndex].date < endOfDay { txIndex += 1 }
-            let runningBefore = prefixSum[txIndex]
-            let netAfter = totalNet - runningBefore
-            points.append(EvolutionChartPoint(date: startOfDay, value: balance - netAfter))
-        }
-        if points.count >= 2 { return points }
-        if balance > 0, let yesterday = cal.date(byAdding: .day, value: -1, to: today) {
-            return [
-                EvolutionChartPoint(date: yesterday, value: balance),
-                EvolutionChartPoint(date: today, value: balance)
-            ]
-        }
-        return []
+        if accountTransactions.isEmpty, calculatedBalance == 0 { return [] }
+        return AccountHistory.points(
+            balance: calculatedBalance,
+            movements: accountTransactions
+                .filter { !$0.isPendingBankBooking }
+                .map { AccountHistory.Movement(date: $0.date, amount: signedAmount($0)) },
+            from: periodStartDate
+        )
     }
 
     private func livretPeriodEvolution(from points: [EvolutionChartPoint]) -> (amount: Double, percent: Double?)? {
@@ -356,6 +289,238 @@ struct AccountTransactionsView: View {
     }
 
     var body: some View {
+        Group {
+            if CurveDesign.isActive { curvePage } else { classicPage }
+        }
+        .onAppear {
+            if isManualLivretA {
+                EnableBankingService.syncManualLivretCredits(modelContext: modelContext, targetLivretId: account.id)
+            }
+            updateAccountTransactionsCache()
+            recomputePeriodFiltered()
+        }
+        .onChange(of: allTransactions.count) { _, _ in updateAccountTransactionsCache(); recomputePeriodFiltered() }
+        .onChange(of: appEventBus.transactionsChangedToken) { _, _ in refreshAll() }
+        .onChange(of: account.balance) { _, _ in refreshAll() }
+        .onChange(of: account.id) { _, _ in updateAccountTransactionsCache(); recomputePeriodFiltered() }
+        .onChange(of: appEventBus.didDeleteAllDataToken) {
+            transactionToEdit = nil
+            cachedAccountTransactions = []
+            curveRows = []
+            cachedSortedGrouped = []
+            cachedCalculatedBalance = 0
+            cachedPeriodFilteredGrouped = []
+            cachedFlatOrderedAccountTxIds = []
+            cachedAccountTxIdToFlatIndex = [:]
+        }
+        .task {
+            await Task.yield()
+            cachedLivretChartPoints = computeLivretChartPoints()
+        }
+        .onChange(of: selectedLivretPeriod) { _, _ in
+            recomputePeriodFiltered()
+            Task { @MainActor in
+                await Task.yield()
+                cachedLivretChartPoints = computeLivretChartPoints()
+            }
+        }
+        .sheet(item: $transactionToEdit) { transaction in
+            AddTransactionView(transaction: transaction)
+        }
+        .sheet(isPresented: $showCategoryPicker) {
+            AccountCategoryPickerSheet(
+                selectedIds: selectedIds,
+                categories: categories
+            ) {
+                showCategoryPicker = false
+                selectionMode = false
+                selectedIds = []
+            }
+        }
+    }
+
+    // MARK: - Affichage en courbe
+
+    /// Copie de l'opération : rien à relire en base pendant le défilement, et sans risque si elle est supprimée.
+    private struct CurveLine: Identifiable {
+        let id: UUID
+        let date: Date
+        let title: String
+        let detail: String
+        let icon: String?
+        let color: Color
+        let amount: Double
+        let isHidden: Bool
+        let isPending: Bool
+    }
+
+    private struct CurveGroup: Identifiable {
+        let title: String
+        let lines: [CurveLine]
+        var id: String { title }
+    }
+
+    private static let curvePeriods = ["1w", "1m", "3m", "1y", "max"]
+
+    private func curveRow(_ tx: Transaction) -> CurveLine {
+        let amount = signedAmount(tx)
+        let isExpense = tx.type == .expense
+        let detail: String = if isManualLivretA {
+            amount < 0 ? "Retrait" : "Versement"
+        } else if isExpense {
+            tx.category?.name ?? "Sans catégorie"
+        } else {
+            tx.incomeSource?.label ?? "Revenu"
+        }
+        return CurveLine(
+            id: tx.id,
+            date: tx.date,
+            title: BankLabel.pretty(tx.listDisplayTitle),
+            detail: detail,
+            icon: isExpense ? tx.category?.icon : (tx.incomeSource ?? .other).icon,
+            color: isExpense ? tx.category?.color ?? CurvePalette.dim : CurvePalette.plus,
+            amount: amount,
+            isHidden: tx.isHidden,
+            isPending: tx.isPendingBankBooking
+        )
+    }
+
+    /// En attente et à venir d'abord, puis un groupe par jour.
+    private var curveGroups: [CurveGroup] {
+        let cal = Calendar.current
+        let tomorrow = startOfTomorrow
+        let shown = periodStartDate.map { start in curveRows.filter { $0.date >= start } } ?? curveRows
+        let pending = shown.filter(\.isPending)
+        let upcoming = shown.filter { !$0.isPending && $0.date >= tomorrow }
+        let days = Dictionary(grouping: shown.filter { !$0.isPending && $0.date < tomorrow }) { cal.startOfDay(for: $0.date) }
+            .sorted { $0.key > $1.key }
+            .map { CurveGroup(title: curveDayTitle($0.key), lines: $0.value) }
+        return [CurveGroup(title: "En attente", lines: pending), CurveGroup(title: "À venir", lines: upcoming)]
+            .filter { !$0.lines.isEmpty } + days
+    }
+
+    private func curveDayTitle(_ date: Date) -> String {
+        let cal = Calendar.current
+        if cal.isDateInToday(date) { return "Aujourd’hui" }
+        if cal.isDateInYesterday(date) { return "Hier" }
+        let title = CurveDates.long(date).capitalizedFirst
+        return cal.isDate(date, equalTo: Date(), toGranularity: .year) ? title : "\(title) \(cal.component(.year, from: date))"
+    }
+
+    private var curvePage: some View {
+        let history = cachedLivretChartPoints ?? []
+        let groups = curveGroups
+        return CurveEvolutionPage(
+            title: selectionMode && !selectedIds.isEmpty
+                ? "\(selectedIds.count) sélectionnée\(selectedIds.count > 1 ? "s" : "")" : BankLabel.pretty(account.name),
+            label: "Solde",
+            total: calculatedBalance,
+            history: history,
+            change: history.first.map { calculatedBalance - $0.value },
+            periods: Self.curvePeriods,
+            period: $selectedLivretPeriod
+        ) {
+            LazyVStack(spacing: CurvePalette.cardSpacing) {
+                if groups.isEmpty {
+                    Text(isManualLivretA
+                        ? "Les virements vers ce livret et les retraits apparaîtront ici."
+                        : "Aucune opération sur cette période.")
+                        .font(.subheadline)
+                        .foregroundStyle(CurvePalette.dim)
+                        .frame(maxWidth: .infinity, alignment: .leading)
+                        .padding(.vertical, 20)
+                }
+                ForEach(groups) { group in
+                    CurveCard {
+                        CurveCardTitle(text: group.title)
+                        ForEach(group.lines) { curveLine($0) }
+                    }
+                }
+            }
+        }
+        .toolbar {
+            AppToolbarItem(placement: .topBarTrailing) {
+                Button {
+                    HapticService.selection()
+                    selectionMode.toggle()
+                    selectedIds = []
+                } label: {
+                    Image(systemName: selectionMode ? "xmark" : "checklist")
+                }
+                .accessibilityLabel(selectionMode ? "Annuler la sélection" : "Sélectionner")
+                .disabled(curveRows.isEmpty)
+            }
+        }
+        .safeAreaInset(edge: .bottom) {
+            if selectionMode {
+                Button { showCategoryPicker = true } label: { CurveChip(title: "Catégoriser", icon: "tag") }
+                    .buttonStyle(.plain)
+                    .disabled(selectedIds.isEmpty)
+                    .opacity(selectedIds.isEmpty ? 0.5 : 1)
+                    .frame(maxWidth: .infinity)
+                    .padding(.vertical, 10)
+                    .background(CurvePalette.background.ignoresSafeArea())
+            }
+        }
+    }
+
+    private func curveLine(_ line: CurveLine) -> some View {
+        Button {
+            if selectionMode {
+                HapticService.selection()
+                if selectedIds.remove(line.id) == nil { selectedIds.insert(line.id) }
+            } else {
+                transactionToEdit = transaction(line.id)
+            }
+        } label: {
+            HStack(spacing: 12) {
+                if selectionMode {
+                    Image(systemName: selectedIds.contains(line.id) ? "checkmark.circle.fill" : "circle")
+                        .font(.title3)
+                        .foregroundStyle(selectedIds.contains(line.id) ? CurvePalette.ink : CurvePalette.dim)
+                }
+                CurveRow(
+                    title: line.title,
+                    detail: line.isHidden ? "Masquée des totaux" : line.detail,
+                    value: line.amount.signedCurrencyFormatted,
+                    valueColor: line.amount < 0 ? CurvePalette.ink : CurvePalette.plus,
+                    isMasked: maskAmounts,
+                    isFaded: line.isHidden || line.isPending,
+                    icon: line.icon,
+                    iconColor: line.color,
+                    hasInitial: true
+                )
+            }
+            .contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
+        .accessibilityAddTraits(selectedIds.contains(line.id) ? .isSelected : [])
+        .contextMenu {
+            if !selectionMode {
+                Button("Modifier", systemImage: "pencil") { transactionToEdit = transaction(line.id) }
+                Button(line.isHidden ? "Afficher" : "Masquer", systemImage: line.isHidden ? "eye" : "eye.slash") {
+                    guard let tx = transaction(line.id) else { return }
+                    tx.isHidden.toggle()
+                    modelContext.safeSave(origin: "AccountTransactionsView.hide")
+                    appEventBus.emitTransactionsChanged()
+                }
+                Button("Supprimer", systemImage: "trash", role: .destructive) {
+                    guard let tx = transaction(line.id) else { return }
+                    HapticService.mediumTap()
+                    curveRows.removeAll { $0.id == line.id }
+                    modelContext.delete(tx)
+                    modelContext.safeSave(origin: "AccountTransactionsView.delete")
+                    appEventBus.emitTransactionsChanged()
+                }
+            }
+        }
+    }
+
+    private func transaction(_ id: UUID) -> Transaction? { allTransactions.first { $0.id == id } }
+
+    // MARK: - Affichage classique
+
+    private var classicPage: some View {
         ScrollView {
             LazyVStack(spacing: 16) {
                 // Carte solde
@@ -425,35 +590,6 @@ struct AccountTransactionsView: View {
         }
         .navigationTitle(account.name)
         .appPageHeader()
-        .onAppear {
-            if isManualLivretA {
-                EnableBankingService.syncManualLivretCredits(modelContext: modelContext, targetLivretId: account.id)
-            }
-            updateAccountTransactionsCache()
-            recomputePeriodFiltered()
-        }
-        .onChange(of: allTransactions.count) { _, _ in updateAccountTransactionsCache(); recomputePeriodFiltered() }
-        .onChange(of: account.id) { _, _ in updateAccountTransactionsCache(); recomputePeriodFiltered() }
-        .onChange(of: appEventBus.didDeleteAllDataToken) {
-            transactionToEdit = nil
-            cachedAccountTransactions = []
-            cachedSortedGrouped = []
-            cachedCalculatedBalance = 0
-            cachedPeriodFilteredGrouped = []
-            cachedFlatOrderedAccountTxIds = []
-            cachedAccountTxIdToFlatIndex = [:]
-        }
-        .task {
-            await Task.yield()
-            cachedLivretChartPoints = computeLivretChartPoints()
-        }
-        .onChange(of: selectedLivretPeriod) { _, _ in
-            recomputePeriodFiltered()
-            Task { @MainActor in
-                await Task.yield()
-                cachedLivretChartPoints = computeLivretChartPoints()
-            }
-        }
         .toolbar {
             AppToolbarItem(placement: .topBarTrailing) {
                 if selectionMode {
@@ -469,19 +605,12 @@ struct AccountTransactionsView: View {
                 }
             }
         }
-        .sheet(item: $transactionToEdit) { transaction in
-            AddTransactionView(transaction: transaction)
-        }
-        .sheet(isPresented: $showCategoryPicker) {
-            AccountCategoryPickerSheet(
-                selectedIds: selectedIds,
-                categories: categories
-            ) {
-                showCategoryPicker = false
-                selectionMode = false
-                selectedIds = []
-            }
-        }
+    }
+
+    private func refreshAll() {
+        updateAccountTransactionsCache()
+        recomputePeriodFiltered()
+        cachedLivretChartPoints = computeLivretChartPoints()
     }
 
     @ViewBuilder
@@ -490,7 +619,7 @@ struct AccountTransactionsView: View {
             if periodFilteredGrouped.isEmpty {
                 Text(isManualLivretA
                     ? "Aucune transaction trouvée.\nLes virements vers le livret et les retraits détectés automatiquement apparaîtront ici."
-                    : "Aucun mouvement sur ce livret.")
+                    : "Aucune opération sur ce compte.")
                     .font(.subheadline)
                     .foregroundStyle(AppDesign.captionColor)
                     .multilineTextAlignment(.center)

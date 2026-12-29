@@ -34,7 +34,7 @@ struct AccountsSettingsView: View {
         .navigationTitle("Comptes & Connexions")
         .appPageHeader()
         .sheet(isPresented: $showFinary) {
-            FinaryView()
+            NavigationStack { FinaryView() }
         }
         .task {
             await refreshConnectionStates()

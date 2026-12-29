@@ -7,6 +7,7 @@ import SwiftData
 struct RecurrenceDetectorView: View {
     @Environment(\.modelContext) private var modelContext
     @Environment(\.dismiss) private var dismiss
+    @Environment(ProfilePreferences.self) private var prefs
 
     @State private var existing: [RecurrenceDetector.RecurrenceSuggestion] = []
     @State private var suggestions: [RecurrenceDetector.RecurrenceSuggestion] = []
@@ -19,12 +20,15 @@ struct RecurrenceDetectorView: View {
     }
 
     private var totalRecurringAmount: Double {
-        existing.reduce(0) { $0 + $1.averageAmount }
+        // Une charge annuelle ne pèse qu'un douzième de son montant par mois.
+        existing.reduce(0) { $0 + Transaction.monthlyEquivalent(of: $1.averageAmount, frequency: $1.frequency) }
     }
 
     var body: some View {
         Group {
-            if isLoading {
+            if CurveDesign.isActive {
+                curveContent
+            } else if isLoading {
                 VStack(spacing: 16) {
                     ProgressView()
                     Text("Analyse des transactions…")
@@ -40,7 +44,7 @@ struct RecurrenceDetectorView: View {
         }
         .background(AppDesign.background)
         .navigationTitle("Récurrences")
-        .appPageHeader()
+        .appPageHeader(isLoading ? nil : curveReading, isMasked: prefs.maskAmounts)
         .safeAreaInset(edge: .bottom, spacing: 0) {
             if !isLoading && selectedTab == 1 && !suggestions.isEmpty {
                 confirmBar
@@ -52,7 +56,101 @@ struct RecurrenceDetectorView: View {
             suggestions = result.suggestions
             selectedIds = Set(result.suggestions.map(\.id))
             isLoading = false
+            // On vient ici pour les nouvelles charges : les montrer d'abord, s'il y en a.
+            if CurveDesign.isActive, !suggestions.isEmpty { selectedTab = 1 }
         }
+    }
+
+    // MARK: - Affichage en courbe
+
+    private var curveReading: CurveReading {
+        CurveReading(label: "Tes charges récurrentes, par mois", value: totalRecurringAmount.currencyFormatted, figures: [
+            CurveFigure(label: "Déjà suivies", value: "\(existing.count)"),
+            CurveFigure(label: "Repérées", value: "\(suggestions.count)")
+        ])
+    }
+
+    private var curveContent: some View {
+        ScrollView {
+            VStack(spacing: CurvePalette.cardSpacing) {
+                if isLoading {
+                    ProgressView().padding(.top, 60)
+                } else {
+                    CurveTabs(options: [(1, "Repérées"), (0, "Déjà suivies")], selection: $selectedTab)
+                    if selectedTab == 1 { curveSuggestions } else { curveExisting }
+                }
+            }
+            .padding(.horizontal, CurvePalette.cardMargin)
+            .padding(.bottom, 24)
+        }
+        .scrollIndicators(.hidden)
+        .frame(maxWidth: .infinity, maxHeight: .infinity)
+    }
+
+    @ViewBuilder
+    private var curveExisting: some View {
+        if existing.isEmpty {
+            curveMessage("Aucune charge suivie pour le moment.")
+        } else {
+            CurveCard {
+                ForEach(existing) { item in
+                    CurveRow(
+                        title: BankLabel.pretty(item.merchant), detail: item.frequency.label,
+                        value: item.averageAmount.currencyFormatted, isMasked: prefs.maskAmounts, hasInitial: true
+                    )
+                }
+            }
+        }
+    }
+
+    @ViewBuilder
+    private var curveSuggestions: some View {
+        if suggestions.isEmpty {
+            curveMessage("Rien de nouveau : toutes tes charges régulières sont déjà suivies.")
+        } else {
+            CurveCard {
+                HStack {
+                    CurveCardTitle(text: "À suivre ?")
+                    Button(selectedIds.count == suggestions.count ? "Tout enlever" : "Tout choisir") {
+                        HapticService.selection()
+                        selectedIds = selectedIds.count == suggestions.count ? [] : Set(suggestions.map(\.id))
+                    }
+                    .font(.subheadline.weight(.medium))
+                    .foregroundStyle(AppDesign.accent)
+                }
+                ForEach(suggestions) { item in
+                    let isOn = selectedIds.contains(item.id)
+                    Button {
+                        HapticService.selection()
+                        if selectedIds.remove(item.id) == nil { selectedIds.insert(item.id) }
+                    } label: {
+                        HStack(spacing: 12) {
+                            Image(systemName: isOn ? "checkmark.circle.fill" : "circle")
+                                .font(.title3)
+                                .foregroundStyle(isOn ? CurvePalette.ink : CurvePalette.dim)
+                            CurveRow(
+                                title: BankLabel.pretty(item.merchant),
+                                detail: "\(item.frequency.label), vue \(item.occurrences) fois",
+                                value: item.averageAmount.currencyFormatted,
+                                isMasked: prefs.maskAmounts,
+                                hasInitial: true
+                            )
+                        }
+                        .contentShape(Rectangle())
+                    }
+                    .buttonStyle(.plain)
+                    .accessibilityAddTraits(isOn ? .isSelected : [])
+                }
+            }
+        }
+    }
+
+    private func curveMessage(_ text: String) -> some View {
+        Text(text)
+            .font(.subheadline)
+            .foregroundStyle(CurvePalette.dim)
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .padding(.vertical, 20)
     }
 
     // MARK: - Empty State
@@ -326,13 +424,15 @@ struct RecurrenceDetectorView: View {
             dismiss()
         } label: {
             Text(selectedCount > 0
-                 ? "Marquer \(selectedCount) comme récurrente\(selectedCount > 1 ? "s" : "")"
+                 ? (CurveDesign.isActive
+                    ? "Suivre \(selectedCount) charge\(selectedCount > 1 ? "s" : "")"
+                    : "Marquer \(selectedCount) comme récurrente\(selectedCount > 1 ? "s" : "")")
                  : "Aucune sélection")
                 .fontWeight(.semibold)
                 .foregroundStyle(.white)
                 .frame(maxWidth: .infinity)
                 .padding(.vertical, 16)
-                .background(selectedCount > 0 ? AppDesign.accentGradient : LinearGradient(colors: [AppDesign.captionColor.opacity(0.35)], startPoint: .topLeading, endPoint: .bottomTrailing))
+                .background(selectedCount > 0 ? AppDesign.accentFill : AppDesign.captionColor.opacity(0.35))
                 .clipShape(RoundedRectangle(cornerRadius: AppDesign.mediumCornerRadius))
         }
         .buttonStyle(.plain)

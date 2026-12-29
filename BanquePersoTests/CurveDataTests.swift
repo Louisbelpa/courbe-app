@@ -26,6 +26,38 @@ final class CurveDataTests: XCTestCase {
         XCTAssertEqual(CurveSampler.samples([0, 10], softened: true).last, 10)
     }
 
+    // MARK: - Solde d'un compte
+
+    func testAccountHistoryWalksBackFromBankBalance() {
+        let points = AccountHistory.points(
+            balance: 1_000,
+            movements: [
+                .init(date: date(2026, 12, 12), amount: 500),
+                .init(date: date(2026, 12, 14), amount: -80),
+                .init(date: date(2026, 12, 20), amount: -300)
+            ],
+            from: nil,
+            now: date(2026, 12, 15)
+        )
+        // Du premier mouvement à aujourd'hui ; celui du 20 n'est pas encore passé.
+        XCTAssertEqual(points.map(\.value), [1_080, 1_080, 1_000, 1_000])
+        XCTAssertEqual(points.first?.date, cal.startOfDay(for: date(2026, 12, 12)))
+        XCTAssertEqual(points.last?.date, cal.startOfDay(for: date(2026, 12, 15)))
+    }
+
+    func testAccountHistoryIsThinnedOutButKeepsToday() {
+        let points = AccountHistory.points(
+            balance: 50, movements: [.init(date: date(2024, 1, 5), amount: 50)], from: nil, now: date(2026, 12, 15)
+        )
+        XCTAssertLessThanOrEqual(points.count, 180)
+        XCTAssertEqual(points.last?.value, 50)
+        XCTAssertEqual(points.last?.date, cal.startOfDay(for: date(2026, 12, 15)))
+    }
+
+    func testAccountHistoryWithoutMovementIsFlat() {
+        XCTAssertEqual(AccountHistory.points(balance: 20, movements: [], from: nil, now: date(2026, 12, 15)).map(\.value), [20, 20])
+    }
+
     // MARK: - Solde jour par jour
 
     private func timeline(afterCharges: Double = 400, expected: [BalanceTimeline.Expected]? = nil, nextSalary: Date? = nil) -> BalanceTimeline {

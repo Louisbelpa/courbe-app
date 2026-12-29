@@ -29,7 +29,7 @@ jobs:
     name: Compilation et tests
     if: ${{ !contains(github.event.head_commit.message, '[sans-tests]') }}
     runs-on: macos-26
-    timeout-minutes: 30
+    timeout-minutes: 40
     steps:
       - uses: actions/checkout@v5
 
@@ -120,7 +120,7 @@ jobs:
           shot 8-categorie -courbeEcran 1 -courbeDetail YES
           shot 8-charge -courbeEcran 5 -courbeDetail YES
           shot 5-reglages -courbeEcran 3
-          for page in comptes preferences organisation outils categories calendrier cout budgets objectifs bilan statistiques detecter compte fiche recherche profil categoriser epargne bourse placement; do
+          for page in comptes preferences organisation outils categories calendrier cout budgets objectifs bilan statistiques tendances comparer solde detecter finary assistant compte fiche recherche profil categoriser epargne bourse placement; do
             shot "9-$page" -courbePage $page
           done
           xcrun simctl ui "$SIM_ID" appearance dark
@@ -132,6 +132,7 @@ jobs:
           shot 6-patrimoine-sombre -courbeEcran 2
           shot 6-projet-sombre -courbePage projet
           shot 6-epargne-sombre -courbePage epargne
+          for page in compte bilan assistant; do shot "6-$page-sombre" -courbePage $page; done
           shot 7-classique -curveDesign NO
           xcrun simctl ui "$SIM_ID" appearance light
           for theme in minuit bordeaux; do

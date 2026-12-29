@@ -280,6 +280,10 @@ struct ScreenshotPage: View {
         case "fiche": AddTransactionView()
         case "recherche": GlobalSearchView()
         case "profil": ProfileEditorView(editingProfile: profile)
+        case "assistant":
+            FinanceAssistantView(
+                periodStart: Date().addingTimeInterval(-30 * 86_400), periodEnd: Date(), profileTheme: theme, onClose: {}
+            )
         case "categoriser": RecentCategoryPickerSheet(selectedIds: [], categories: categories) {}
         default: NavigationStack { page }
         }
@@ -297,8 +301,15 @@ struct ScreenshotPage: View {
         case "cout": SubscriptionsOverviewView(accentTheme: theme)
         case "budgets": BudgetOverviewView()
         case "objectifs": SavingsGoalsView()
-        case "bilan": AnnualSummaryView()
-        case "statistiques": ChartsView()
+        case "bilan": CurveYearView(profile: profile, year: Calendar.current.component(.year, from: Date())).environment(\.curveTone, .analysis(theme))
+        case "statistiques", "tendances", "comparer":
+            CurveStatisticsView(
+                profile: profile,
+                tab: Self.requested == "tendances" ? .categories : Self.requested == "comparer" ? .comparison : .summary
+            )
+            .environment(\.curveTone, .analysis(theme))
+        case "solde": CurveBalanceView(profile: profile).environment(\.curveTone, .analysis(theme))
+        case "finary": FinaryView(showsSampleAccounts: true).environment(\.curveTone, .wealth(theme))
         case "detecter": RecurrenceDetectorView()
         case "epargne": EpargneDetailView().environment(\.curveTone, .wealth(theme))
         case "bourse": CurvePortfolioView(profile: profile, portfolio: portfolio).environment(\.curveTone, .wealth(theme))

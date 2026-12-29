@@ -136,18 +136,7 @@ struct CurveAnalysisView: View {
         // Regrouper les changements d'une même synchro.
         if isLoaded { try? await Task.sleep(for: .milliseconds(600)) }
         guard !Task.isCancelled else { return }
-        let source = profileManager.salaryPeriodDetectionProfile(for: profile)
-        let salaryDay = profileManager.effectiveSalaryDay(for: profile)
-        let dates = SalaryDetection.monthPeriodStartDates(
-            from: profileManager.containerFor(source).mainContext,
-            salaryDay: salaryDay,
-            defaultsProfileId: profileManager.salaryPeriodSourceProfileId(for: profile)
-        )
-        let loaded = await MonthAnalysis.load(
-            container: profileManager.containerFor(profile),
-            ranges: MonthAnalysis.ranges(salaryDates: dates, salaryDay: salaryDay, count: 36),
-            currentBalance: dashboard.displayBalance
-        )
+        let loaded = await MonthAnalysis.load(for: profile, profileManager: profileManager, balance: dashboard.displayBalance)
         guard !Task.isCancelled else { return }
         // Un jour de plus ou un mois de moins : le point choisi ne désigne plus la même date.
         if loaded.last?.start != months.last?.start { chosenPoint = nil }
@@ -456,16 +445,16 @@ struct CurveAnalysisView: View {
                 )
             }
         }
-        CurveCard { link("Statistiques détaillées", icon: "chart.xyaxis.line") { ChartsView() } }
+        CurveCard { link("Statistiques détaillées", icon: "chart.xyaxis.line") { CurveStatisticsView(profile: profile) } }
     }
 
     @ViewBuilder
     private var advancedList: some View {
         CurveCard {
             link("Budgets", icon: "chart.bar") { BudgetOverviewView() }
-            link("Tendance par catégorie", icon: "chart.line.uptrend.xyaxis") { CategoryTrendsView() }
-            link("Comparer deux mois", icon: "arrow.left.arrow.right") { MonthComparisonView() }
-            link("Évolution du solde", icon: "chart.xyaxis.line") { BalanceEvolutionView() }
+            link("Tendance par catégorie", icon: "chart.line.uptrend.xyaxis") { CurveStatisticsView(profile: profile, tab: .categories) }
+            link("Comparer deux mois", icon: "arrow.left.arrow.right") { CurveStatisticsView(profile: profile, tab: .comparison) }
+            link("Évolution du solde", icon: "chart.xyaxis.line") { CurveBalanceView(profile: profile) }
         }
         CurveCard {
             CurveCardTitle(text: "Solde à la fin de chaque mois")
@@ -535,7 +524,7 @@ struct CurveAnalysisView: View {
             .foregroundStyle(CurvePalette.ink)
         }
         CurveCard {
-            link("Bilan détaillé", icon: "doc.text") { AnnualSummaryView() }
+            link("Bilan détaillé", icon: "doc.text") { CurveYearView(profile: profile, year: year) }
             link("Exporter en PDF", icon: "square.and.arrow.up") { PDFExportView() }
         }
     }
@@ -593,7 +582,7 @@ struct CurveAnalysisView: View {
 }
 
 /// Deux barres par mois : reçu et dépensé.
-private struct MonthBars: View {
+struct MonthBars: View {
     let months: [MonthAnalysis]
     let isMasked: Bool
 

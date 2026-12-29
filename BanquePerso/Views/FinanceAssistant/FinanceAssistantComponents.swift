@@ -347,7 +347,7 @@ struct BudgetProjectionBarView: View {
                 Spacer()
                 Text("J-\(daysLeft)")
                     .font(.caption2.weight(.bold))
-                    .foregroundStyle(.orange)
+                    .foregroundStyle(AppDesign.orange)
             }
             GeometryReader { geo in
                 let spentRatio = min(1.0, spent / limit)
@@ -359,7 +359,7 @@ struct BudgetProjectionBarView: View {
                         .frame(height: 10)
                     // Projection (orange)
                     RoundedRectangle(cornerRadius: AppDesign.smallCornerRadius)
-                        .fill(Color.orange.opacity(0.35))
+                        .fill(AppDesign.orange.opacity(0.35))
                         .frame(width: geo.size.width * CGFloat(projRatio), height: 10)
                     // Dépensé (accentColor)
                     RoundedRectangle(cornerRadius: AppDesign.smallCornerRadius)
@@ -377,9 +377,9 @@ struct BudgetProjectionBarView: View {
             }
         }
         .padding(10)
-        .background(Color.orange.opacity(0.06))
+        .background(AppDesign.orange.opacity(0.06))
         .clipShape(RoundedRectangle(cornerRadius: AppDesign.mediumCornerRadius))
-        .overlay(RoundedRectangle(cornerRadius: AppDesign.mediumCornerRadius).stroke(Color.orange.opacity(0.2), lineWidth: 1))
+        .overlay(RoundedRectangle(cornerRadius: AppDesign.mediumCornerRadius).stroke(AppDesign.orange.opacity(0.2), lineWidth: 1))
     }
 }
 
@@ -429,11 +429,11 @@ struct WeeklyDigestView: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 0) {
-            digestRow(label: "Revenus", amount: income, color: .green)
+            digestRow(label: "Revenus", amount: income, color: AppDesign.income)
             Divider().padding(.vertical, 4)
             digestRow(label: "Dépenses", amount: expenses, color: AppDesign.titleColor)
             Divider().padding(.vertical, 4)
-            digestRow(label: "Net", amount: net, color: net >= 0 ? accentColor : .red, bold: true)
+            digestRow(label: "Net", amount: net, color: net >= 0 ? accentColor : AppDesign.brickRed, bold: true)
             if !highlights.isEmpty {
                 Divider().padding(.vertical, 4)
                 ForEach(highlights, id: \.self) { h in
@@ -473,8 +473,7 @@ struct BestCategoryView: View {
         HStack(spacing: 12) {
             ZStack {
                 Circle()
-                    .fill(LinearGradient(colors: [.green.opacity(0.8), .green.opacity(0.4)],
-                                        startPoint: .topLeading, endPoint: .bottomTrailing))
+                    .fill(AppDesign.income)
                     .frame(width: 40, height: 40)
                 Image(systemName: "checkmark.seal.fill")
                     .font(.system(size: 18))
@@ -486,15 +485,15 @@ struct BestCategoryView: View {
                     .foregroundStyle(AppDesign.titleColor)
                 Text("-\(deltaPercent)% vs période précédente")
                     .font(.caption2)
-                    .foregroundStyle(.green)
+                    .foregroundStyle(AppDesign.income)
             }
             Spacer()
             Text("-\(saved.currencyFormatted)")
                 .font(.system(.callout, design: .rounded).weight(.bold))
-                .foregroundStyle(.green)
+                .foregroundStyle(AppDesign.income)
         }
         .padding(10)
-        .background(Color.green.opacity(0.07))
+        .background(AppDesign.income.opacity(0.07))
         .clipShape(RoundedRectangle(cornerRadius: AppDesign.mediumCornerRadius))
     }
 }
@@ -544,8 +543,8 @@ struct CashFlowView: View {
 
     var body: some View {
         let positive = net >= 0
-        let netColor: Color = positive ? .green : .red
-        let bgColor: Color = positive ? .green : .red
+        let netColor: Color = positive ? AppDesign.income : AppDesign.brickRed
+        let bgColor: Color = positive ? AppDesign.income : AppDesign.brickRed
         VStack(spacing: 6) {
             Text((positive ? "+" : "") + net.currencyFormatted)
                 .font(.system(.title2, design: .rounded).weight(.bold).monospacedDigit())
@@ -553,10 +552,10 @@ struct CashFlowView: View {
             HStack(spacing: 16) {
                 Label(income.currencyFormatted, systemImage: "arrow.down.circle.fill")
                     .font(.caption.monospacedDigit())
-                    .foregroundStyle(.green)
+                    .foregroundStyle(AppDesign.income)
                 Label(expenses.currencyFormatted, systemImage: "arrow.up.circle.fill")
                     .font(.caption.monospacedDigit())
-                    .foregroundStyle(.red)
+                    .foregroundStyle(AppDesign.brickRed)
             }
         }
         .frame(maxWidth: .infinity)
@@ -580,11 +579,11 @@ struct AnomalyBadgeView: View {
         HStack(spacing: 10) {
             ZStack {
                 Circle()
-                    .fill(Color.orange.opacity(0.15))
+                    .fill(AppDesign.orange.opacity(0.15))
                     .frame(width: 36, height: 36)
                 Image(systemName: "exclamationmark.triangle.fill")
                     .font(.system(size: 16))
-                    .foregroundStyle(.orange)
+                    .foregroundStyle(AppDesign.orange)
             }
             VStack(alignment: .leading, spacing: 2) {
                 Text(merchant)
@@ -597,15 +596,15 @@ struct AnomalyBadgeView: View {
             Spacer()
             Text("+\(increasePercent)%")
                 .font(.system(.callout, design: .rounded).weight(.bold))
-                .foregroundStyle(.orange)
+                .foregroundStyle(AppDesign.orange)
                 .padding(.horizontal, 8)
                 .padding(.vertical, 3)
-                .background(Color.orange.opacity(0.12))
+                .background(AppDesign.orange.opacity(0.12))
                 .clipShape(Capsule())
         }
         .padding(10)
-        .background(Color.orange.opacity(0.06))
+        .background(AppDesign.orange.opacity(0.06))
         .clipShape(RoundedRectangle(cornerRadius: AppDesign.mediumCornerRadius))
-        .overlay(RoundedRectangle(cornerRadius: AppDesign.mediumCornerRadius).stroke(Color.orange.opacity(0.2), lineWidth: 1))
+        .overlay(RoundedRectangle(cornerRadius: AppDesign.mediumCornerRadius).stroke(AppDesign.orange.opacity(0.2), lineWidth: 1))
     }
 }

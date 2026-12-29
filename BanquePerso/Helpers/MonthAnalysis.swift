@@ -33,6 +33,23 @@ struct MonthAnalysis: Identifiable, Sendable {
 }
 
 extension MonthAnalysis {
+    /// Derniers mois du profil, de salaire à salaire.
+    @MainActor
+    static func load(for profile: UserProfile, profileManager: ProfileManager, balance: Double) async -> [MonthAnalysis] {
+        let source = profileManager.salaryPeriodDetectionProfile(for: profile)
+        let salaryDay = profileManager.effectiveSalaryDay(for: profile)
+        let dates = SalaryDetection.monthPeriodStartDates(
+            from: profileManager.containerFor(source).mainContext,
+            salaryDay: salaryDay,
+            defaultsProfileId: profileManager.salaryPeriodSourceProfileId(for: profile)
+        )
+        return await load(
+            container: profileManager.containerFor(profile),
+            ranges: ranges(salaryDates: dates, salaryDay: salaryDay, count: 36),
+            currentBalance: balance
+        )
+    }
+
     static func load(container: ModelContainer, ranges: [(start: Date, end: Date)], currentBalance: Double) async -> [MonthAnalysis] {
         guard let first = ranges.first else { return [] }
         return await Task.detached(priority: .userInitiated) {

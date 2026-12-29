@@ -72,12 +72,16 @@ struct FinanceAssistantView: View {
     var body: some View {
         NavigationStack {
             ZStack {
-                profileTheme.background
+                (isCurve ? CurvePalette.background : profileTheme.background)
                     .ignoresSafeArea()
 
                 VStack(spacing: 0) {
-                    assistantHeader
-                    Divider().opacity(0.18)
+                    if isCurve {
+                        curveHeader
+                    } else {
+                        assistantHeader
+                        Divider().opacity(0.18)
+                    }
                     if screen == .history {
                         assistantHistoryList
                     } else {
@@ -88,7 +92,7 @@ struct FinanceAssistantView: View {
             .safeAreaInset(edge: .bottom, spacing: 0) {
                 if screen != .history {
                     VStack(spacing: 0) {
-                        Divider().opacity(0.18)
+                        if !isCurve { Divider().opacity(0.18) }
                         assistantControls
                     }
                 }
@@ -123,6 +127,74 @@ struct FinanceAssistantView: View {
         }
     }
 
+    // MARK: - Affichage en courbe
+
+    private var isCurve: Bool { CurveDesign.isActive }
+
+    /// Aplat de couleur dans l'affichage en courbe.
+    private func flatOrGradient(_ color: Color, _ end: Color) -> LinearGradient {
+        LinearGradient(colors: [color, isCurve ? color : end], startPoint: .topLeading, endPoint: .bottomTrailing)
+    }
+
+    /// Même en-tête que les autres pages : aplat du thème terminé par une courbe.
+    private var curveHeader: some View {
+        let tone = CurveTone.month(profileTheme)
+        return VStack(spacing: 0) {
+            VStack(alignment: .leading, spacing: 10) {
+                HStack(spacing: 8) {
+                    if screen != .home {
+                        curveButton("chevron.left", label: "Retour") { withAnimation(AppMotion.easeShort) { screen = .home } }
+                    }
+                    Spacer(minLength: 0)
+                    curveButton("person.wave.2", label: "Choisir la voix") { showVoicePicker = true }
+                    curveButton(autoSpeak ? "speaker.wave.2" : "speaker.slash", label: autoSpeak ? "Couper la voix" : "Lire les réponses") {
+                        autoSpeak.toggle()
+                    }
+                    curveButton("xmark", label: "Fermer") {
+                        onClose()
+                        dismiss()
+                    }
+                }
+                VStack(alignment: .leading, spacing: 2) {
+                    Text(screen == .history ? "Conversations" : "Assistant")
+                        .font(CurveFont.title)
+                    Text(screen == .history ? "Tes échanges précédents" : assistantStatusLabel)
+                        .font(.subheadline.weight(.semibold))
+                        .contentTransition(.opacity)
+                }
+            }
+            .foregroundStyle(tone.text)
+            .padding(.horizontal, CurvePalette.margin)
+            .padding(.top, 18)
+            .padding(.bottom, 8)
+            .background { tone.fill.ignoresSafeArea(edges: .top) }
+            CurveFill(
+                heights: CurveVector(CurveSampler.samples([0.5, 0.9, 0.75, 0.2, 0.35, 0.05], softened: false)), top: -1, bottom: 30
+            )
+            .fill(tone.fill)
+            .frame(height: 36)
+            .accessibilityHidden(true)
+        }
+        .sheet(isPresented: $showVoicePicker) {
+            VoicePickerView(selectedVoiceId: $selectedVoiceId, accentColor: profileTheme.accent)
+        }
+    }
+
+    private func curveButton(_ icon: String, label: String, action: @escaping () -> Void) -> some View {
+        Button {
+            HapticService.lightTap()
+            action()
+        } label: {
+            Image(systemName: icon)
+                .font(.callout.weight(.semibold))
+                .frame(width: 40, height: 40)
+                .background(.white.opacity(0.16), in: Circle())
+                .contentShape(Circle())
+        }
+        .buttonStyle(.plain)
+        .accessibilityLabel(label)
+    }
+
     private var assistantHeader: some View {
         HStack(spacing: 12) {
             // Avatar avec anneau de statut animé
@@ -134,13 +206,7 @@ struct FinanceAssistantView: View {
                     .animation(.easeInOut(duration: 0.9).repeatForever(autoreverses: true), value: voice.isListening)
 
                 Circle()
-                    .fill(
-                        LinearGradient(
-                            colors: [profileTheme.accentFill, profileTheme.accentDark],
-                            startPoint: .topLeading,
-                            endPoint: .bottomTrailing
-                        )
-                    )
+                    .fill(flatOrGradient(profileTheme.accentFill, profileTheme.accentDark))
                     .frame(width: 36, height: 36)
                     .shadow(color: profileTheme.accent.opacity(0.3), radius: 6, x: 0, y: 3)
 
@@ -325,7 +391,7 @@ struct FinanceAssistantView: View {
 
             // Alertes permission / qualité voix
             if let message = voice.permissionMessage {
-                alertBanner(icon: "exclamationmark.triangle.fill", text: message, color: .orange)
+                alertBanner(icon: "exclamationmark.triangle.fill", text: message, color: AppDesign.orange)
             }
             if let hint = voice.voiceQualityHint {
                 alertBanner(icon: "speaker.slash.fill", text: hint, color: profileTheme.accent.opacity(0.8))
@@ -377,15 +443,9 @@ struct FinanceAssistantView: View {
                         }
                         // Corps du bouton
                         Circle()
-                            .fill(
-                                LinearGradient(
-                                    colors: voice.isListening
-                                        ? [AppDesign.brickRed, AppDesign.brickRedDeep]
-                                        : [profileTheme.accentFill, profileTheme.accentDark],
-                                    startPoint: .topLeading,
-                                    endPoint: .bottomTrailing
-                                )
-                            )
+                            .fill(voice.isListening
+                                ? flatOrGradient(AppDesign.brickRed, AppDesign.brickRedDeep)
+                                : flatOrGradient(profileTheme.accentFill, profileTheme.accentDark))
                             .frame(width: 80, height: 80)
                             .shadow(
                                 color: (voice.isListening ? AppDesign.brickRed : profileTheme.accent).opacity(0.35),
@@ -481,13 +541,13 @@ struct FinanceAssistantView: View {
             .frame(maxWidth: .infinity, minHeight: 90, alignment: .leading)
             .padding(14)
             .background(
-                RoundedRectangle(cornerRadius: AppDesign.mediumCornerRadius)
-                    .fill(AppDesign.cardBackground)
-                    .shadow(color: .black.opacity(0.05), radius: 8, x: 0, y: 2)
+                RoundedRectangle(cornerRadius: isCurve ? AppDesign.cardCornerRadius : AppDesign.mediumCornerRadius)
+                    .fill(isCurve ? CurvePalette.card : AppDesign.cardBackground)
+                    .shadow(color: .black.opacity(isCurve ? 0 : 0.05), radius: 8, x: 0, y: 2)
             )
             .overlay(
                 RoundedRectangle(cornerRadius: AppDesign.mediumCornerRadius)
-                    .stroke(profileTheme.accent.opacity(0.1), lineWidth: 1)
+                    .stroke(profileTheme.accent.opacity(isCurve ? 0 : 0.1), lineWidth: 1)
             )
         }
         .buttonStyle(CardPressStyle())
@@ -506,13 +566,7 @@ struct FinanceAssistantView: View {
                         .padding(.vertical, 11)
                         .background(
                             RoundedRectangle(cornerRadius: AppDesign.mediumCornerRadius)
-                                .fill(
-                                    LinearGradient(
-                                        colors: [profileTheme.accentFill, profileTheme.accentDark],
-                                        startPoint: .topLeading,
-                                        endPoint: .bottomTrailing
-                                    )
-                                )
+                                .fill(flatOrGradient(profileTheme.accentFill, profileTheme.accentDark))
                         )
                 } else {
                     Text(message.text)
@@ -525,7 +579,7 @@ struct FinanceAssistantView: View {
                                 .fill(AppDesign.cardBackground)
                                 .overlay(
                                     RoundedRectangle(cornerRadius: AppDesign.mediumCornerRadius)
-                                        .stroke(profileTheme.accent.opacity(0.14), lineWidth: 1)
+                                        .stroke(profileTheme.accent.opacity(isCurve ? 0 : 0.14), lineWidth: 1)
                                 )
                         )
                 }
@@ -595,7 +649,7 @@ struct FinanceAssistantView: View {
                                     RoundedRectangle(cornerRadius: AppDesign.mediumCornerRadius)
                                         .fill(profileTheme.accent.opacity(0.08))
                                         .overlay(RoundedRectangle(cornerRadius: AppDesign.mediumCornerRadius)
-                                            .stroke(profileTheme.accent.opacity(0.18), lineWidth: 1))
+                                            .stroke(profileTheme.accent.opacity(isCurve ? 0 : 0.18), lineWidth: 1))
                                 )
                             }
                             .buttonStyle(.plain)
@@ -747,6 +801,7 @@ struct FinanceAssistantView: View {
                     }
                     .padding(.vertical, 2)
                 }
+                .appRowBackground()
                 .swipeActions(edge: .trailing, allowsFullSwipe: true) {
                     Button(role: .destructive) {
                         deleteConversation(record)
@@ -758,7 +813,7 @@ struct FinanceAssistantView: View {
         }
         .listStyle(.plain)
         .scrollContentBackground(.hidden)
-        .background(profileTheme.background)
+        .background(isCurve ? CurvePalette.background : profileTheme.background)
     }
 }
 

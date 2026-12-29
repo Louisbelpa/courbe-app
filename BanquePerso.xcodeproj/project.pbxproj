@@ -45,6 +45,7 @@
 		C0BBE0000000000000000002 /* CurveData.swift in Sources */ = {isa = PBXBuildFile; fileRef = C0BBE0000000000000000001 /* CurveData.swift */; };
 		C0BBE0000000000000000018 /* BankLabel.swift in Sources */ = {isa = PBXBuildFile; fileRef = C0BBE0000000000000000017 /* BankLabel.swift */; };
 		C0BBE0000000000000000004 /* MonthAnalysis.swift in Sources */ = {isa = PBXBuildFile; fileRef = C0BBE0000000000000000003 /* MonthAnalysis.swift */; };
+		C0BBE000000000000000A03A /* AccountHistory.swift in Sources */ = {isa = PBXBuildFile; fileRef = C0BBE000000000000000A03B /* AccountHistory.swift */; };
 		C0BBE0000000000000000006 /* CurveScreen.swift in Sources */ = {isa = PBXBuildFile; fileRef = C0BBE0000000000000000005 /* CurveScreen.swift */; };
 		C0BBE000000000000000A026 /* CurveOpening.swift in Sources */ = {isa = PBXBuildFile; fileRef = C0BBE000000000000000A025 /* CurveOpening.swift */; };
 		C0BBE0000000000000000008 /* CurveRootView.swift in Sources */ = {isa = PBXBuildFile; fileRef = C0BBE0000000000000000007 /* CurveRootView.swift */; };
@@ -52,6 +53,7 @@
 		C0BBE000000000000000000C /* CurveAnalysisView.swift in Sources */ = {isa = PBXBuildFile; fileRef = C0BBE000000000000000000B /* CurveAnalysisView.swift */; };
 		C0BBE000000000000000000E /* CurveWealthView.swift in Sources */ = {isa = PBXBuildFile; fileRef = C0BBE000000000000000000D /* CurveWealthView.swift */; };
 		C0BBE000000000000000A02E /* CurveEvolutionPage.swift in Sources */ = {isa = PBXBuildFile; fileRef = C0BBE000000000000000A02D /* CurveEvolutionPage.swift */; };
+		C0BBE000000000000000A02F /* CurveStatisticsView.swift in Sources */ = {isa = PBXBuildFile; fileRef = C0BBE000000000000000A030 /* CurveStatisticsView.swift */; };
 		C0BBE0000000000000000014 /* CurveOperationsView.swift in Sources */ = {isa = PBXBuildFile; fileRef = C0BBE0000000000000000013 /* CurveOperationsView.swift */; };
 		C0BBE0000000000000000012 /* CurvePage.swift in Sources */ = {isa = PBXBuildFile; fileRef = C0BBE0000000000000000011 /* CurvePage.swift */; };
 		C0BBE0000000000000000016 /* CurvePageHeader.swift in Sources */ = {isa = PBXBuildFile; fileRef = C0BBE0000000000000000015 /* CurvePageHeader.swift */; };
@@ -268,6 +270,7 @@
 		C0BBE0000000000000000001 /* CurveData.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = CurveData.swift; sourceTree = "<group>"; };
 		C0BBE0000000000000000017 /* BankLabel.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = BankLabel.swift; sourceTree = "<group>"; };
 		C0BBE0000000000000000003 /* MonthAnalysis.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MonthAnalysis.swift; sourceTree = "<group>"; };
+		C0BBE000000000000000A03B /* AccountHistory.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AccountHistory.swift; sourceTree = "<group>"; };
 		C0BBE0000000000000000005 /* CurveScreen.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = CurveScreen.swift; sourceTree = "<group>"; };
 		C0BBE000000000000000A025 /* CurveOpening.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = CurveOpening.swift; sourceTree = "<group>"; };
 		C0BBE0000000000000000007 /* CurveRootView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = CurveRootView.swift; sourceTree = "<group>"; };
@@ -275,6 +278,7 @@
 		C0BBE000000000000000000B /* CurveAnalysisView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = CurveAnalysisView.swift; sourceTree = "<group>"; };
 		C0BBE000000000000000000D /* CurveWealthView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = CurveWealthView.swift; sourceTree = "<group>"; };
 		C0BBE000000000000000A02D /* CurveEvolutionPage.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = CurveEvolutionPage.swift; sourceTree = "<group>"; };
+		C0BBE000000000000000A030 /* CurveStatisticsView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = CurveStatisticsView.swift; sourceTree = "<group>"; };
 		C0BBE0000000000000000013 /* CurveOperationsView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = CurveOperationsView.swift; sourceTree = "<group>"; };
 		C0BBE0000000000000000011 /* CurvePage.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = CurvePage.swift; sourceTree = "<group>"; };
 		C0BBE0000000000000000015 /* CurvePageHeader.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = CurvePageHeader.swift; sourceTree = "<group>"; };
@@ -485,6 +489,7 @@
 				C0BBE000000000000000000B /* CurveAnalysisView.swift */,
 				C0BBE000000000000000000D /* CurveWealthView.swift */,
 				C0BBE000000000000000A02D /* CurveEvolutionPage.swift */,
+				C0BBE000000000000000A030 /* CurveStatisticsView.swift */,
 				C0BBE0000000000000000013 /* CurveOperationsView.swift */,
 				C0BBE0000000000000000011 /* CurvePage.swift */,
 				C0BBE0000000000000000015 /* CurvePageHeader.swift */,
@@ -601,6 +606,7 @@
 				C0BBE0000000000000000001 /* CurveData.swift */,
 				C0BBE0000000000000000017 /* BankLabel.swift */,
 				C0BBE0000000000000000003 /* MonthAnalysis.swift */,
+				C0BBE000000000000000A03B /* AccountHistory.swift */,
 				9061858F1065468097885B15 /* HapticService.swift */,
 				8B30668871BC4245B68C6881 /* PDFExportService.swift */,
 				F65B3C4AB10647D9A88F3878 /* BillReminderService.swift */,
@@ -1027,6 +1033,7 @@
 				C0BBE0000000000000000002 /* CurveData.swift in Sources */,
 				C0BBE0000000000000000018 /* BankLabel.swift in Sources */,
 				C0BBE0000000000000000004 /* MonthAnalysis.swift in Sources */,
+				C0BBE000000000000000A03A /* AccountHistory.swift in Sources */,
 				C0BBE0000000000000000006 /* CurveScreen.swift in Sources */,
 				C0BBE000000000000000A026 /* CurveOpening.swift in Sources */,
 				C0BBE0000000000000000008 /* CurveRootView.swift in Sources */,
@@ -1034,6 +1041,7 @@
 				C0BBE000000000000000000C /* CurveAnalysisView.swift in Sources */,
 				C0BBE000000000000000000E /* CurveWealthView.swift in Sources */,
 				C0BBE000000000000000A02E /* CurveEvolutionPage.swift in Sources */,
+				C0BBE000000000000000A02F /* CurveStatisticsView.swift in Sources */,
 				C0BBE0000000000000000014 /* CurveOperationsView.swift in Sources */,
 				C0BBE0000000000000000012 /* CurvePage.swift in Sources */,
 				C0BBE0000000000000000016 /* CurvePageHeader.swift in Sources */,
