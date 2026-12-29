@@ -413,6 +413,77 @@ struct EpargneDetailView: View {
     }
 
     var body: some View {
+        Group {
+            if CurveDesign.isActive { curvePage } else { classicPage }
+        }
+        .refreshable { updateManualBalances() }
+        .onAppear {
+            updateManualBalances()
+            Task { saveEpargneSnapshotIfNeeded() }
+        }
+        .task(id: selectedEpargnePeriod) {
+            let points = await computeEpargneChartPoints()
+            if !Task.isCancelled { cachedEpargnePoints = points }
+        }
+    }
+
+    private func updateManualBalances() {
+        EnableBankingService.syncManualLivretCredits(modelContext: modelContext)
+        var balances: [UUID: Double] = [:]
+        for acc in savingsAccounts where (acc.finaryAccountId ?? "").isEmpty && acc.isSavings {
+            balances[acc.id] = EnableBankingService.computedBalanceForManualLivret(account: acc, modelContext: modelContext)
+        }
+        manualLivretBalances = balances
+    }
+
+    // MARK: - Affichage en courbe
+
+    private var curvePage: some View {
+        let total = totalEpargneDisplay
+        let history = (cachedEpargnePoints ?? []).map { EvolutionChartPoint(date: $0.date, value: $0.value) }
+        let investments = finaryAccounts.filter { !$0.isHidden && $0.isInvestment }.sorted { $0.balance > $1.balance }
+        return CurveEvolutionPage(
+            title: "Mon épargne",
+            label: investments.isEmpty ? "Ton épargne" : "Épargne et bourse",
+            total: total,
+            history: history,
+            change: history.first.map { total - $0.value },
+            periods: epargnePeriods.map(\.value),
+            period: $selectedEpargnePeriod
+        ) {
+            if !savingsAccounts.isEmpty {
+                CurveCard {
+                    CurveCardTitle(text: "Livrets", trailing: totalEpargne.wholeEuros, isMasked: maskAmounts)
+                    ForEach(savingsAccounts) { account in
+                        NavigationLink {
+                            AccountTransactionsView(account: account)
+                                .toolbarVisibility(.visible, for: .navigationBar)
+                        } label: {
+                            let balance = displayedBalance(for: account)
+                            CurveRow(
+                                title: BankLabel.pretty(account.name),
+                                value: balance.currencyFormatted,
+                                isMasked: maskAmounts,
+                                share: total > 0 ? balance / total : nil,
+                                barColor: CurveTone.wealth(ThemeStore.current).fill
+                            )
+                        }
+                        .buttonStyle(.plain)
+                    }
+                }
+            }
+            if !investments.isEmpty {
+                CurveCard {
+                    CurveCardTitle(text: "Bourse", trailing: totalFinary.wholeEuros, isMasked: maskAmounts)
+                    ForEach(investments) { CurvePlacementRow(account: $0, total: total) }
+                }
+            }
+        }
+    }
+
+    // MARK: - Affichage classique
+
+    private var classicPage: some View {
         ScrollView {
             VStack(spacing: 16) {
                 epargneTotalCard
@@ -486,39 +557,8 @@ struct EpargneDetailView: View {
         }
         .scrollIndicators(.hidden)
         .background(AppDesign.background)
-        .refreshable {
-            EnableBankingService.syncManualLivretCredits(modelContext: modelContext)
-            var balances: [UUID: Double] = [:]
-            for acc in savingsAccounts where (acc.finaryAccountId ?? "").isEmpty && acc.isSavings {
-                balances[acc.id] = EnableBankingService.computedBalanceForManualLivret(account: acc, modelContext: modelContext)
-            }
-            manualLivretBalances = balances
-        }
         .navigationTitle("Mon épargne")
         .appPageHeader()
-        .onAppear {
-            EnableBankingService.syncManualLivretCredits(modelContext: modelContext)
-            var balances: [UUID: Double] = [:]
-            for acc in savingsAccounts where (acc.finaryAccountId ?? "").isEmpty && acc.isSavings {
-                balances[acc.id] = EnableBankingService.computedBalanceForManualLivret(account: acc, modelContext: modelContext)
-            }
-            manualLivretBalances = balances
-            Task { saveEpargneSnapshotIfNeeded() }
-        }
-        .task {
-            let points = await computeEpargneChartPoints()
-            if !Task.isCancelled {
-                cachedEpargnePoints = points
-            }
-        }
-        .onChange(of: selectedEpargnePeriod) { _, _ in
-            Task {
-                let points = await computeEpargneChartPoints()
-                if !Task.isCancelled {
-                    cachedEpargnePoints = points
-                }
-            }
-        }
     }
 
     private var epargneTotalCard: some View {

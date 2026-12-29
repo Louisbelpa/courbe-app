@@ -10,6 +10,9 @@ struct CurvePage<Content: View>: View {
     let values: [Double]
     var isSoftened = false
     let isMasked: Bool
+    /// Vraie courbe à parcourir au doigt, à la place du simple dessin en bas de l'en-tête.
+    var trace: CurveTrace?
+    var onSelect: (Int) -> Void = { _ in }
     @ViewBuilder let content: () -> Content
 
     @State private var owner = UUID()
@@ -71,10 +74,21 @@ struct CurvePage<Content: View>: View {
                     .padding(.top, -900)
                     .padding(.bottom, -1)
             }
-            CurveFill(heights: CurveVector(heights), top: 10, bottom: Self.curveHeight - 14)
-                .fill(tone.fill)
-                .frame(height: Self.curveHeight)
-                .accessibilityHidden(true)
+            if let trace {
+                CurvePageChart(trace: trace, tone: tone, onSelect: onSelect)
+                    .accessibilityElement()
+                    .accessibilityLabel(reading.label)
+                    .accessibilityValue(isMasked && reading.isAmount ? "Montant masqué" : reading.value)
+                    .accessibilityAdjustableAction { direction in
+                        let last = trace.values.count - 1
+                        onSelect(min(last, max(0, (trace.selected ?? last) + (direction == .increment ? 1 : -1))))
+                    }
+            } else {
+                CurveFill(heights: CurveVector(heights), top: 10, bottom: Self.curveHeight - 14)
+                    .fill(tone.fill)
+                    .frame(height: Self.curveHeight)
+                    .accessibilityHidden(true)
+            }
         }
     }
 
@@ -84,6 +98,80 @@ struct CurvePage<Content: View>: View {
         let span = (samples.max() ?? 0) - low
         // Montant toujours identique : bord droit tout en bas, sans vide au-dessus du contenu.
         return samples.map { span > 0.005 ? ($0 - low) / span : 0 }
+    }
+}
+
+/// Courbe d'une page, avec les mêmes repères et le même geste que celle des écrans principaux.
+private struct CurvePageChart: View {
+    let trace: CurveTrace
+    let tone: CurveTone
+    let onSelect: (Int) -> Void
+    @Environment(\.colorScheme) private var colorScheme
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+
+    private static let bottom: CGFloat = 160
+
+    var body: some View {
+        VStack(spacing: 0) {
+            GeometryReader { geo in
+                let width = geo.size.width
+                let geometry = CurveGeometry(trace: trace, top: 14, bottom: Self.bottom)
+                ZStack(alignment: .topLeading) {
+                    CurveHatch()
+                        .stroke(tone.fill.opacity(colorScheme == .dark ? 0.7 : 0.38), lineWidth: 1.8)
+                        .frame(width: width, height: geometry.bottom - geometry.top + 26)
+                        .clipped()
+                        .mask(LinearGradient(colors: [.black, .clear], startPoint: .top, endPoint: .bottom))
+                        .offset(y: geometry.top)
+                    CurveFill(heights: CurveVector(geometry.heights), top: geometry.top, bottom: geometry.bottom)
+                        .fill(tone.fill)
+                        .animation(reduceMotion ? nil : AppMotion.easeMedium, value: trace.values)
+                    if let selected = trace.selected, trace.values.indices.contains(selected) {
+                        Circle()
+                            .fill(tone.dot)
+                            .stroke(CurvePalette.background, lineWidth: 6)
+                            .frame(width: 26, height: 26)
+                            .position(geometry.point(selected, width: width))
+                    }
+                }
+                .contentShape(Rectangle())
+                .onTapGesture { scrub($0.x, width: width, isDragging: false) }
+                .gesture(CurveScrubGesture {
+                    scrub($0, width: width, isDragging: true)
+                } onEnd: { start, end, velocity in
+                    guard let home = trace.home, CurveScrub.stops(
+                        on: home, from: start, to: end, velocity: velocity, width: width, count: trace.values.count
+                    ) else { return }
+                    withAnimation(reduceMotion ? nil : AppMotion.easeShort) { select(home) }
+                })
+            }
+            .frame(height: Self.bottom + 10)
+            .padding(.bottom, 4)
+            HStack {
+                ForEach(trace.axis, id: \.index) { label in
+                    if label.index > 0 { Spacer(minLength: 8) }
+                    Text(label.text)
+                }
+            }
+            .font(.footnote)
+            .foregroundStyle(CurvePalette.dim)
+            .padding(.horizontal, CurvePalette.margin)
+            .padding(.bottom, 6)
+        }
+    }
+
+    private func scrub(_ x: CGFloat, width: CGFloat, isDragging: Bool) {
+        guard trace.values.count > 1, width > 0 else { return }
+        select(CurveScrub.index(
+            at: x, width: width, count: trace.values.count, home: trace.home,
+            isHeld: isDragging && trace.selected == trace.home
+        ))
+    }
+
+    private func select(_ index: Int) {
+        guard index != trace.selected else { return }
+        if index == trace.home { HapticService.lightTap() } else { HapticService.selection() }
+        onSelect(index)
     }
 }
 

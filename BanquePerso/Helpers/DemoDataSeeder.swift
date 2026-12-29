@@ -77,6 +77,43 @@ enum DemoDataSeeder {
             context.insert(pending)
         }
 
+        // Bourse et historique inventés.
+        func position(_ name: String, _ quantity: Double, price: Double, bought: Double) -> FinaryPosition {
+            FinaryPosition(
+                id: name, securityName: name, symbol: nil, isin: nil, securityType: nil, quantity: quantity,
+                currentPrice: price, buyingPrice: bought, valuation: quantity * price,
+                unrealizedPnl: quantity * (price - bought), unrealizedPnlRate: price / bought - 1
+            )
+        }
+        let placements: [(id: String, name: String, type: String, lines: [FinaryPosition])] = [
+            ("demo-pea", "PEA", "pea", [
+                position("ETF Monde", 12, price: 310, bought: 260),
+                position("ETF Europe", 20, price: 64, bought: 58),
+                position("Action exemple", 5, price: 42, bought: 55)
+            ]),
+            ("demo-pee", "Épargne salariale", "pee", [position("Fonds actions", 90.5, price: 24, bought: 21)])
+        ]
+        var market = 0.0
+        MarketBook.update(profileId: ProfileStore.shared.activeProfile.id) { book in
+            for placement in placements {
+                let value = placement.lines.reduce(0) { $0 + $1.valuation }
+                let gain = placement.lines.reduce(0) { $0 + $1.unrealizedPnl }
+                let account = FinaryAccount(id: placement.id, name: placement.name, balance: value, accountType: placement.type)
+                account.upnl = gain
+                account.buyingValue = value - gain
+                context.insert(account)
+                book.receive(balance: value, accountId: placement.id)
+                book.receive(positions: placement.lines, gain: gain, buyingValue: value - gain, accountId: placement.id)
+                market += value
+            }
+        }
+        for daysAgo in 1...120 {
+            guard let date = cal.date(byAdding: .day, value: -daysAgo, to: now) else { continue }
+            let progress = 1 - Double(daysAgo) / 400 + 0.02 * sin(Double(daysAgo) / 6)
+            context.insert(PortfolioSnapshot(date: date, finaryTotal: market * progress))
+            context.insert(EpargneSnapshot(date: date, total: market * progress + 11_650 - Double(daysAgo / 30) * 250))
+        }
+
         _ = context.safeSave(origin: "DemoDataSeeder")
         AppLogger.data.info("Données de démo insérées")
     }

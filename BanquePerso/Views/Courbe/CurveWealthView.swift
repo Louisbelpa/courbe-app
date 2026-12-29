@@ -12,7 +12,6 @@ struct CurveWealthView: View {
     @Query(sort: \SavingsGoal.createdAt) private var goals: [SavingsGoal]
     @State private var portfolio = PortfolioViewModel()
     @State private var chosenDate: Date?
-    @State private var showPortfolio = false
     @State private var accountToRename: Account?
     /// Quatre derniers chiffres de l'IBAN, par identifiant de compte bancaire.
     @State private var accountEndings: [String: String] = [:]
@@ -90,10 +89,6 @@ struct CurveWealthView: View {
             ForEach(goals.filter { !$0.isCompleted }) { goalCard($0) }
             manageCard
         }
-        .sheet(isPresented: $showPortfolio) {
-            PortfolioView()
-                .presentationDragIndicator(.visible)
-        }
         .sheet(item: $accountToRename) { account in
             NavigationStack { AccountEditView(account: account) }
         }
@@ -109,7 +104,7 @@ struct CurveWealthView: View {
                     if let iban = account.iban, iban.count > 8 { endings[account.uid] = String(iban.suffix(4)) }
                 }
             portfolio.modelContext = modelContext
-            if hasMarket { portfolio.showKnownPositions(accounts: investments, profileId: profile.id) }
+            if profile.showBourse { portfolio.showKnownPositions(accounts: investments, profileId: profile.id) }
             guard hasMarket, portfolio.shouldAutoRefresh else { return }
             await refreshMarket()
         }
@@ -214,10 +209,11 @@ struct CurveWealthView: View {
     private var manageCard: some View {
         CurveFold(title: "Détails et gestion") {
             if profile.showBourse {
-                Button { showPortfolio = true } label: {
-                    CurveRow(title: investments.isEmpty ? "Connecter la bourse" : "Performances de la bourse", showsChevron: true, icon: "chart.pie")
+                if investments.isEmpty {
+                    link("Connecter la bourse", icon: "chart.pie") { FinaryView() }
+                } else {
+                    link("Performances de la bourse", icon: "chart.pie") { CurvePortfolioView(profile: profile, portfolio: portfolio) }
                 }
-                .buttonStyle(.plain)
                 if hasMarket {
                     Button {
                         guard let url = URL(string: "https://app.finary.com") else { return }

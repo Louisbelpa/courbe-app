@@ -400,7 +400,7 @@ private struct CurveSnap: ScrollTargetBehavior {
 }
 
 /// Glissement horizontal sur la courbe. Un mouvement vertical est laissé à la liste.
-private struct CurveScrubGesture: UIGestureRecognizerRepresentable {
+struct CurveScrubGesture: UIGestureRecognizerRepresentable {
     let onChange: (CGFloat) -> Void
     /// Départ, arrivée et vitesse du doigt.
     let onEnd: (CGFloat, CGFloat, CGFloat) -> Void
@@ -605,7 +605,7 @@ private struct CurveStage: View {
 }
 
 /// Valeurs ramenées à des hauteurs entre 0 (bas) et 1 (haut).
-private struct CurveGeometry {
+struct CurveGeometry {
     let heights: [Double]
     let top: CGFloat
     let bottom: CGFloat
@@ -676,7 +676,7 @@ struct CurveFill: Shape {
 }
 
 /// Traits obliques réguliers.
-private struct CurveHatch: Shape {
+struct CurveHatch: Shape {
     func path(in rect: CGRect) -> Path {
         var path = Path()
         for x in stride(from: rect.minX, through: rect.maxX + rect.height, by: 10) {

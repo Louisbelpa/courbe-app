@@ -272,6 +272,8 @@ struct ScreenshotPage: View {
     let theme: AccentTheme
     @Query(sort: \Account.sortOrder) private var accounts: [Account]
     @Query(sort: \BanquePerso.Category.sortOrder) private var categories: [BanquePerso.Category]
+    @Query(sort: \FinaryAccount.balance, order: .reverse) private var placements: [FinaryAccount]
+    @State private var portfolio = PortfolioViewModel()
 
     var body: some View {
         switch Self.requested {
@@ -298,6 +300,17 @@ struct ScreenshotPage: View {
         case "bilan": AnnualSummaryView()
         case "statistiques": ChartsView()
         case "detecter": RecurrenceDetectorView()
+        case "epargne": EpargneDetailView().environment(\.curveTone, .wealth(theme))
+        case "bourse": CurvePortfolioView(profile: profile, portfolio: portfolio).environment(\.curveTone, .wealth(theme))
+        case "placement":
+            if let account = placements.first {
+                FinaryAccountDetailView(
+                    account: account,
+                    positions: MarketBook.load(profileId: profile.id).valued(account.id)?.positions ?? [],
+                    quantitiesSince: Date()
+                )
+                .environment(\.curveTone, .wealth(theme))
+            }
         case "projet": ProjetRootView(profileId: profile.id)
         default:
             if let account = accounts.first { AccountTransactionsView(account: account) }

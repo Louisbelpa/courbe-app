@@ -185,7 +185,9 @@ final class PortfolioViewModel {
         guard FinaryAPIService.hasStoredToken, selectedPeriod != "max" else { return }
         isSummaryLoading = true
         defer { isSummaryLoading = false }
-        if case .success(let summary) = await FinaryAPIService.fetchPortfolioSummary(period: selectedPeriod) {
+        let period = selectedPeriod
+        // Période changée pendant l'attente : cette réponse ne correspond plus.
+        if case .success(let summary) = await FinaryAPIService.fetchPortfolioSummary(period: period), period == selectedPeriod {
             portfolioSummary = summary
         }
     }

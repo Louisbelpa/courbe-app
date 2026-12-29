@@ -610,6 +610,7 @@ struct FinaryAccountDetailView: View {
     let positions: [FinaryPosition]
     var quantitiesSince: Date?
     @Environment(ProfilePreferences.self) private var prefs
+    @Environment(\.curveTone) private var inheritedTone
     private var maskAmounts: Bool { prefs.maskAmounts }
 
     /// PnL : priorité à l'upnl API (plus fiable), sinon somme des positions
@@ -641,6 +642,95 @@ struct FinaryAccountDetailView: View {
     }
 
     var body: some View {
+        if CurveDesign.isActive { curvePage } else { classicPage }
+    }
+
+    // MARK: Affichage en courbe
+
+    private var curvePage: some View {
+        CurvePage(
+            title: account.name,
+            tone: inheritedTone ?? .wealth(ThemeStore.current),
+            reading: CurveReading(label: "Valeur", value: account.balance.currencyFormatted, figures: figures),
+            // Simple vague : l'historique d'un compte seul n'est pas enregistré.
+            values: [0.5, 0.95, 0.75, 0.2, 0.35, 0.05],
+            isMasked: maskAmounts
+        ) {
+            CurveCard {
+                CurveCardTitle(text: "Lignes", trailing: positions.isEmpty ? nil : "\(positions.count)")
+                if positions.isEmpty {
+                    Text("Aucune ligne connue pour ce compte.")
+                        .font(.subheadline)
+                        .foregroundStyle(CurvePalette.dim)
+                        .padding(.vertical, 8)
+                }
+                ForEach(positions.sorted { $0.valuation > $1.valuation }) { positionRow($0) }
+            }
+            CurveCard {
+                CurveCardTitle(text: "Détails")
+                if let buyingValue = account.buyingValue {
+                    CurveRow(title: "Valeur d’achat", value: buyingValue.currencyFormatted, isMasked: maskAmounts)
+                }
+                if let bank = account.bankName, !bank.isEmpty {
+                    CurveRow(title: "Établissement", value: bank)
+                }
+                if !positions.isEmpty {
+                    CurveRow(title: "Cours", value: quoteLabel)
+                    if let quantitiesSince {
+                        CurveRow(title: "Quantités inchangées", value: "depuis le \(CurveDates.dayShort(quantitiesSince))")
+                    }
+                }
+            }
+        }
+    }
+
+    private var figures: [CurveFigure] {
+        guard let gain = displayUpnl else { return [] }
+        return [CurveFigure(label: gain < 0 ? "Perte" : "Gain", value: CurveChange.amount(gain))]
+            + (upnlPercent.map { [CurveFigure(label: "Soit", value: CurveChange.percent($0 / 100))] } ?? [])
+    }
+
+    private func positionRow(_ position: FinaryPosition) -> some View {
+        let quantity = position.quantity.formatted(.number.precision(.fractionLength(0...4)).locale(Locale(identifier: "fr_FR")))
+        return HStack(alignment: .top, spacing: 12) {
+            VStack(alignment: .leading, spacing: 2) {
+                Text(position.securityName)
+                    .font(.body.weight(.medium))
+                    .lineLimit(2)
+                Group {
+                    Text("\(quantity) × \(position.currentPrice.currencyFormatted)")
+                    Text("Acheté \(position.buyingPrice.currencyFormatted)")
+                }
+                .font(.footnote)
+                .foregroundStyle(CurvePalette.dim)
+                .blur(radius: maskAmounts ? 6 : 0)
+            }
+            Spacer(minLength: 0)
+            VStack(alignment: .trailing, spacing: 2) {
+                Text(position.valuation.currencyFormatted)
+                    .font(.body.weight(.medium))
+                    .blur(radius: maskAmounts ? 8 : 0)
+                Text(CurveChange.percent(position.unrealizedPnlRate))
+                    .font(.footnote)
+                    .foregroundStyle(position.unrealizedPnl < 0 ? CurvePalette.problem : CurvePalette.plus)
+            }
+            .fixedSize()
+        }
+        .monospacedDigit()
+        .foregroundStyle(CurvePalette.ink)
+        .padding(.vertical, 8)
+        .contentShape(Rectangle())
+        .accessibilityElement(children: .combine)
+        .contextMenu {
+            if let isin = position.isin, !isin.isEmpty {
+                Button("Copier le code \(isin)", systemImage: "doc.on.doc") { UIPasteboard.general.string = isin }
+            }
+        }
+    }
+
+    // MARK: Affichage classique
+
+    private var classicPage: some View {
         List {
             Section {
                 HStack {
